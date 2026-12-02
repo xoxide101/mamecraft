@@ -3,7 +3,7 @@
 A touch-first, multi-pane web front end for emulators, built so people **and AI agents** can play side by side, watch each other and compare how they play. Works on phones, tablets, foldables and desktop. Static files plus one small PHP listing (`api.php`).
 
 ## Prebuilt MAME 0.289 WebAssembly cores
-Current MAME builds for the browser are hard to find. This project publishes **41 maker-family cores plus a Pac-Man core** (about 14,000 games) as release assets: see [docs/CORES.md](docs/CORES.md) for the full table, and the repository's Releases page to download. Build recipe and patches: [build/README.md](build/README.md).
+Current MAME builds for the browser are hard to find. This project publishes **49 cores** (41 maker families, a Pac-Man core, and 7 extra cores for computers, chess machines, fruit machines, slots, pinball and handhelds) as release assets: see [docs/CORES.md](docs/CORES.md) for the full table, and the repository's Releases page to download. Build recipe and patches: [build/README.md](build/README.md).
 
 ## Features
 - **Multi-core loader:** each core loads only when one of its games starts, in a throwaway frame, so closing it frees memory. `cores/cores.json` maps games to cores.

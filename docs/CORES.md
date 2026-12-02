@@ -48,8 +48,15 @@ A game is assigned to the first core that lists it. Left out on purpose: 3D-era 
 | `vsystem` | 95 | 34 MB | 6.2 MB | `mame-0.289-vsystem-wasm.zip` |
 | `williams` | 225 | 55 MB | 9.0 MB | `mame-0.289-williams-wasm.zip` |
 | `zaccaria` | 22 | 27 MB | 5.8 MB | `mame-0.289-zaccaria-wasm.zip` |
+| `chess` | 161 | 50 MB | 7.8 MB | `mame-0.289-chess-wasm.zip` |
+| `computers` | 1209 | 71 MB | 12.7 MB | `mame-0.289-computers-wasm.zip` |
+| `extras` | 1231 | 71 MB | 11.7 MB | `mame-0.289-extras-wasm.zip` |
+| `fruit` | 11725 | 72 MB | 17.6 MB | `mame-0.289-fruit-wasm.zip` |
+| `handhelds` | 1045 | 35 MB | 7.5 MB | `mame-0.289-handhelds-wasm.zip` |
+| `pinball` | 1687 | 41 MB | 8.0 MB | `mame-0.289-pinball-wasm.zip` |
+| `slots` | 1139 | 38 MB | 7.0 MB | `mame-0.289-slots-wasm.zip` |
 
-Total: 42 cores, 13777 game entries.
+Total: 49 cores, 31974 game entries.
 
 ## Using a core
 

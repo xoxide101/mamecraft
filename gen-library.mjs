@@ -37,7 +37,7 @@ for (const s of cfg.systems) {
       if (s.engine === 'wasm') {
         if (map[stem] && installed[map[stem]]) game.core = map[stem]; else game.nocore = true;
         game.agent = isFile(path.join(root, 'states', stem + '.lua'));
-        game.kind = names[stem] ? 'arcade' : 'computer';
+        game.kind = names[stem] && names[stem][4] !== 'c' ? 'arcade' : 'computer';
         const n = names[stem];
         if (n) { game.name = n[0]; game.year = n[1]; game.maker = n[2]; game.parent = n[3]; }
         const img = {};

@@ -25,7 +25,7 @@ function args(text, i) {
 const str = s => { const m = /^"((?:[^"\\]|\\.)*)"$/s.exec((s || '').replace(/"\s*"/g, '')); return m ? m[1].replace(/\\(.)/g, '$1') : null; };
 
 const names = {};
-const re = /^[ \t]*(GAME|GAMEL|GAMEB)\s*\(/gm;
+const re = /^[ \t]*(GAME|GAMEL|GAMEB|COMP|CONS|SYST)\s*\(/gm;
 for (const f of files) {
   const t = fs.readFileSync(f, 'utf8');
   let m;
@@ -36,7 +36,7 @@ for (const f of files) {
     const [year, name, parent] = a;
     const maker = str(a[8 + off]), full = str(a[9 + off]);
     if (!/^\w+$/.test(name || '') || full === null) continue;
-    if (!(name in names)) names[name] = [full, (year || '').replace(/[^\d?]/g, ''), maker || '', /^\w+$/.test(parent) && parent !== '0' ? parent : ''];
+    if (!(name in names)) names[name] = [full, (year || '').replace(/[^\d?]/g, ''), maker || '', /^\w+$/.test(parent) && parent !== '0' ? parent : '', /^(COMP|CONS|SYST)$/.test(m[1]) ? 'c' : ''];
   }
 }
 fs.writeFileSync(root + 'cores/names.json', JSON.stringify(names));

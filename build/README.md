@@ -25,3 +25,6 @@ Unset conda's `CFLAGS CXXFLAGS CPPFLAGS LDFLAGS CC CXX AR LD` first so they do n
 - `-video soft` is not available in the Emscripten OSD; run with `-video accel`.
 - `src/mame/shared` has no system drivers, so it cannot be a core.
 - Game to core mapping is generated with `gen-cores.mjs` from the `.games` lists; `gen-docs.mjs` writes `docs/CORES.md`.
+
+## Extra cores (computers, fruit machines, ...)
+`build-extra.sh` builds cores from the specific driver files behind ROMs that no maker core covered. Two more patches were needed: rename `PAGE_SIZE` to `CART_PAGE_SIZE` in `src/devices/bus/msx/cart/msxdos2.cpp` (clashes with an Emscripten macro), and raise `INITIAL_MEMORY` from 24MB to 96MB in `scripts/genie.lua` (the larger cores need more than 24MB of static data).

@@ -54,7 +54,7 @@ foreach ($cfg['systems'] as $s) {
                 // AI-capable = a memory reader exists, so an agent gets exact state and not only pixels.
                 $game['agent'] = is_file($base . '/states/' . $stem . '.lua');
                 // Not a GAME() entry in the MAME sources = a computer or console, which needs a real keyboard.
-                $game['kind'] = isset($names[$stem]) ? 'arcade' : 'computer';
+                $game['kind'] = (isset($names[$stem]) && ($names[$stem][4] ?? '') !== 'c') ? 'arcade' : 'computer';
                 if (isset($names[$stem])) {
                     [$game['name'], $game['year'], $game['maker'], $game['parent']] = $names[$stem] + [null, '', '', ''];
                 }
