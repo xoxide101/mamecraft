@@ -1,6 +1,7 @@
-/roms/*
-!/roms/README.md
-/cores/*
-!/cores/cores.json
-/ejs/
+/roms/*/*
+!/roms/*/README.md
+/cores/*/
+/ejs/*
+!/ejs/README.md
 /dist/
+

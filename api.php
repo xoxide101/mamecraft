@@ -36,7 +36,7 @@ foreach ($cfg['systems'] as $s) {
     $games = [];
     if (is_dir($dir)) {
         foreach (scandir($dir) as $f) {
-            if ($f[0] === '.') continue;
+            if ($f[0] === '.' || stripos($f, 'readme') === 0) continue;
             $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
             if (!in_array($ext, $s['ext'], true)) continue;
             $stem = strtolower(pathinfo($f, PATHINFO_FILENAME));

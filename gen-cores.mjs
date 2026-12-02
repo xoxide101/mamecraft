@@ -13,7 +13,7 @@ for (const f of fams) {
   if (games.length) { cores.push({ id: f, games, mb }); info.push(f + ':' + mb + 'MB/' + games.length); }
 }
 sys.cores = cores;
-sys.name = 'Arcade (MAME 0.289, per-maker cores)';
+sys.name = 'Arcade (MAME 0.289)';
 sys.core = 'pacfamily';
 fs.writeFileSync(p + 'cores.json', JSON.stringify(cfg, null, 1));
 console.log(cores.length, seen.size, info.join(' '));

@@ -43,7 +43,8 @@
     art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,45%)');
     art.textContent = g.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
     c.querySelector('b').textContent = g.title;
-    c.querySelector('span').textContent = g.sys.name + (g.agent ? ' · AI+you' : '');
+    c.querySelector('span').textContent = g.sys.name;
+    if (g.agent) { const t = document.createElement('i'); t.className = 'tag'; t.textContent = 'AI + YOU'; c.appendChild(t); }
     const st = c.querySelector('.star');
     st.textContent = favs.includes(k) ? '★' : '☆';
     st.classList.toggle('on', favs.includes(k));
@@ -428,6 +429,12 @@
   $('close').onclick = close;
   $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen?.()).catch?.(() => {});
   $('menu').onclick = () => $('systems').classList.toggle('open');
+  const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+  applyTheme(store.get('theme', ''));
+  $('theme').onclick = () => {
+    const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+    const t = dark ? 'light' : 'dark'; store.set('theme', t); applyTheme(t);
+  };
   $('q').oninput = e => { query = e.target.value.trim(); draw(); };
   window.addEventListener('message', e => {
     if (e.data?.craft !== 'mame') return;

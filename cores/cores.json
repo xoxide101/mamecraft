@@ -151,7 +151,7 @@
   },
   {
    "id": "mame",
-   "name": "Arcade (MAME 0.289, per-maker cores)",
+   "name": "Arcade (MAME 0.289)",
    "core": "pacfamily",
    "engine": "wasm",
    "ext": [

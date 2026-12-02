@@ -1,4 +1,4 @@
-const C = 'mamecraft-shell-1';
+const C = 'mamecraft-shell-2';
 const SHELL = ['index.html', 'css/mame.css', 'js/app.js', 'play.html', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

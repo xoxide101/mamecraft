@@ -2,15 +2,17 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14110d">
+<meta name="theme-color" content="#120e1d">
 <title>MameCraft</title>
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/mame.css?v=53">
+<link rel="stylesheet" href="css/mame.css?v=55">
 </head><body>
 <header class="top">
   <button id="menu" aria-label="Systems">☰</button>
-  <h1>MameCraft</h1>
-  <input id="q" type="search" placeholder="Search games" autocomplete="off"><button class="trialsBtn" aria-label="Open trials">Trials</button>
+  <a class="brand" href="index.html" aria-label="MameCraft home"><img src="icons/logo.svg" alt="" width="34" height="34"><span class="mark">MAME<b>CRAFT</b></span></a>
+  <input id="q" type="search" placeholder="Search games" autocomplete="off"><button class="trialsBtn" aria-label="Open trials">Trials</button><button id="theme" aria-label="Toggle light or dark" title="Light / dark">◐</button>
 </header>
 <div class="layout">
   <nav id="systems" aria-label="Systems"></nav>
@@ -35,7 +37,7 @@
   </div>
   <div id="stage"><div id="frameWrap"></div></div>
 </div>
-<script src="js/bot.pacman.js?v=53"></script>
-<script src="js/app.js?v=53"></script>
-<script src="js/trials.js?v=53"></script>
+<script src="js/bot.pacman.js?v=55"></script>
+<script src="js/app.js?v=55"></script>
+<script src="js/trials.js?v=55"></script>
 </body></html>
