@@ -9,3 +9,4 @@
 !/cores/names.json
 /images/*/*
 !/images/*/README.md
+!/roms/mame/chd/README.md

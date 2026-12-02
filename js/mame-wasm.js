@@ -47,6 +47,19 @@
     rom = new Uint8Array(await r.arrayBuffer());
     for (const n of extraNames) { const z = await fetchZip(n); if (z) extras.push([n, z]); }
   } catch (e) { post('error', { msg: String(e.message || e) }); return; }
+  // Disk images: roms/<sys>/chd/<game>/<game>.chd (also the parent's folder). Loaded into the browser's file system before MAME starts.
+  const chds = [];
+  try {
+    const names = [game].concat((q.get('p') || '').split(',').filter(Boolean));
+    for (const n of names) {
+      const u = 'roms/' + encodeURIComponent(sys) + '/chd/' + n + '/' + n + '.chd';
+      const h = await fetch(u, { method: 'HEAD' });
+      if (!h.ok) continue;
+      post('status', { msg: 'Loading disk image ' + n + '.chd (' + Math.round(h.headers.get('content-length') / 1048576) + ' MB)' });
+      const r = await fetch(u);
+      chds.push([n, new Uint8Array(await r.arrayBuffer())]);
+    }
+  } catch (e) { console.warn('CHD load failed: ' + e); }
   const wanted = new Set();
   let retried = false;
   const retry = async () => {
@@ -126,7 +139,7 @@
     canvas: cv,
     arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(lua ? ['-autoboot_script', '/state.lua'] : []),
     locateFile: p => 'cores/' + core + '/' + p,
-    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
+    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); chds.forEach(([n, d]) => { FS.mkdir('/roms/' + n); FS.writeFile('/roms/' + n + '/' + n + '.chd', d, { canOwn: true }); }); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
     postRun: [() => { try { if (extraNames.length) localStorage.setItem(depKey, extraNames.join(',')); } catch (e) {} post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
       if (t.startsWith('CRAFTNK')) { window.craftNK = t.trim().endsWith('1'); return; }
