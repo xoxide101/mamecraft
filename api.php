@@ -1,11 +1,37 @@
 <?php
-// Lists games found under roms/<system>/ . Read-only; no paths outside roms/.
+// Scans roms/<system>/ and the installed cores. Read-only; nothing outside roms/, cores/ and states/ is touched.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $base = __DIR__;
 $cfg = json_decode(file_get_contents($base . '/cores/cores.json'), true);
 $out = ['data' => $cfg['data'], 'systems' => []];
+
+// Auto-discover wasm cores dropped into cores/<id>/ (needs <id>.wasm and a <id>.games or games.txt list of short names).
+function discover(string $base, array $known): array {
+    $found = [];
+    foreach (glob($base . '/cores/*', GLOB_ONLYDIR) ?: [] as $d) {
+        $id = basename($d);
+        if (isset($known[$id]) || !is_file("$d/$id.wasm") || !is_file("$d/$id.js")) continue;
+        $list = is_file("$d/$id.games") ? "$d/$id.games" : (is_file("$d/games.txt") ? "$d/games.txt" : null);
+        if (!$list) continue;
+        $games = array_values(array_filter(array_map('trim', file($list))));
+        if ($games) $found[] = ['id' => $id, 'games' => $games];
+    }
+    return $found;
+}
+
 foreach ($cfg['systems'] as $s) {
+    $cores = $s['cores'] ?? [];
+    $map = []; // game short name -> core id (first core listing it wins)
+    if (($s['engine'] ?? '') === 'wasm') {
+        $known = [];
+        foreach ($cores as $c) $known[$c['id']] = true;
+        foreach (discover($base, $known) as $c) $cores[] = $c;
+        foreach ($cores as $c) foreach ($c['games'] ?? [] as $g) if (!isset($map[$g])) $map[$g] = $c['id'];
+    }
+    $installed = [];
+    foreach ($cores as $c) $installed[$c['id']] = is_file($base . '/cores/' . $c['id'] . '/' . $c['id'] . '.wasm');
+
     $dir = $base . '/roms/' . $s['id'];
     $games = [];
     if (is_dir($dir)) {
@@ -13,19 +39,27 @@ foreach ($cfg['systems'] as $s) {
             if ($f[0] === '.') continue;
             $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
             if (!in_array($ext, $s['ext'], true)) continue;
+            $stem = strtolower(pathinfo($f, PATHINFO_FILENAME));
             $name = pathinfo($f, PATHINFO_FILENAME);
             $name = trim(preg_replace('/\s*[\(\[][^)\]]*[\)\]]/', '', $name)) ?: $name;
             $game = ['file' => $f, 'title' => $name, 'size' => filesize($dir . '/' . $f)];
-            // Which core runs this game: the first core whose games list contains it, else the system's default core.
-            $stem = strtolower(pathinfo($f, PATHINFO_FILENAME));
-            foreach (($s['cores'] ?? []) as $c) {
-                if (in_array($stem, $c['games'] ?? [], true)) { $game['core'] = $c['id']; break; }
+            if (($s['engine'] ?? '') === 'wasm') {
+                if (isset($map[$stem]) && !empty($installed[$map[$stem]])) {
+                    $game['core'] = $map[$stem];
+                } else {
+                    $game['nocore'] = true; // ROM present, but no installed core lists this game
+                }
+                // AI-capable = a memory reader exists, so an agent gets exact state and not only pixels.
+                $game['agent'] = is_file($base . '/states/' . $stem . '.lua');
             }
             $games[] = $game;
         }
     }
     usort($games, fn($a, $b) => strcasecmp($a['title'], $b['title']));
     $s['games'] = $games;
+    unset($s['cores']); // the per-core game lists are large and only the server needs them
+    $s['coreCount'] = count($cores);
+    $s['coresInstalled'] = count(array_filter($installed));
     $out['systems'][] = $s;
 }
 echo json_encode($out, JSON_UNESCAPED_SLASHES);

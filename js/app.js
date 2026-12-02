@@ -43,7 +43,7 @@
     art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,45%)');
     art.textContent = g.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
     c.querySelector('b').textContent = g.title;
-    c.querySelector('span').textContent = g.sys.name;
+    c.querySelector('span').textContent = g.sys.name + (g.agent ? ' · AI+you' : '');
     const st = c.querySelector('.star');
     st.textContent = favs.includes(k) ? '★' : '☆';
     st.classList.toggle('on', favs.includes(k));
@@ -67,14 +67,20 @@
     let games = cur === 'all' ? all() : (lib.systems.find(s => s.id === cur)?.games || []);
     if (q) games = games.filter(g => g.title.toLowerCase().includes(q));
     $('title').textContent = (cur === 'all' ? 'All games' : lib.systems.find(s => s.id === cur).name) + (q ? ' — "' + query + '"' : '');
-    fill($('grid'), games);
+    const part = { agent: [], play: [], nocore: [] };
+    games.forEach(g => (g.nocore ? part.nocore : g.agent ? part.agent : part.play).push(g));
+    [['agentSec', 'grid', 'agent'], ['playSec', 'grid2', 'play'], ['nocoreSec', 'grid3', 'nocore']].forEach(([sec, grid, k]) => {
+      $(sec).hidden = !part[k].length; fill($(grid), part[k]);
+    });
     $('empty').hidden = games.length > 0;
+    $('empty').innerHTML = q ? 'Nothing matches that search.' : 'No games here yet. Put ROM files in <code>roms/&lt;system&gt;/</code> and reload; cores are found automatically.';
     const r = recent.map(find).filter(Boolean), f = favs.map(find).filter(Boolean);
     $('recent').hidden = !r.length || !!q; fill($('recentRow'), r);
     $('favs').hidden = !f.length || !!q; fill($('favRow'), f);
   }
 
   function play(g) {
+    if (g.nocore) { alert(g.title + ': no installed core lists this game yet. Unpack the matching core zip into cores/<id>/.'); return; }
     const k = key(g.sys.id, g);
     recent = [k, ...recent.filter(x => x !== k)].slice(0, 12); store.set('recent', recent);
     $('frameWrap').innerHTML = '';
@@ -245,7 +251,7 @@
     // restart(i): a fresh game in that pane (one coin per run). seq(i): the latest event number, to count what happens from now on.
     restart: i => { const p = panes[i]; if (!p) return false; steer(i, null); p.data = null; p.prev = null; p.mem = {}; p.goal = null; p.frame.src = p.frame.src; return true; },
     seq: i => panes[i]?.seq || 0,
-    library: () => lib ? all().map(g => ({ title: g.title, system: g.sys.name, id: key(g.sys.id, g), core: g.core || g.sys.core })) : [],
+    library: () => lib ? all().map(g => ({ title: g.title, system: g.sys.name, id: key(g.sys.id, g), core: g.core || g.sys.core, agent: !!g.agent, playable: !g.nocore })) : [],
     open: titleOrId => { const q = String(titleOrId).toLowerCase(); const g = all().find(x => key(x.sys.id, x).toLowerCase() === q || x.title.toLowerCase() === q) || all().find(x => x.title.toLowerCase().includes(q)); if (!g) return false; play(g); return g.title; },
     maxSessions: n => { if (n !== undefined) setMax(n); return maxSessions(); },
     addPane: () => { if (panes.length && panes.length < maxSessions()) { addPane(panes[focused].g); return panes.length - 1; } return -1; },

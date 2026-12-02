@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#14110d">
 <title>MameCraft</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/mame.css?v=52">
+<link rel="stylesheet" href="css/mame.css?v=53">
 </head><body>
 <header class="top">
   <button id="menu" aria-label="Systems">☰</button>
@@ -18,7 +18,9 @@
     <section id="recent" hidden><h2>Continue</h2><div class="row" id="recentRow"></div></section>
     <section id="favs" hidden><h2>Favourites</h2><div class="row" id="favRow"></div></section>
     <h2 id="title">All games</h2>
-    <div id="grid" class="grid"></div>
+    <section id="agentSec" hidden><h2>AI + you <small>exact game state for agents</small></h2><div id="grid" class="grid"></div></section>
+    <section id="playSec" hidden><h2>Play only <small>no agent view yet, just you</small></h2><div id="grid2" class="grid"></div></section>
+    <section id="nocoreSec" hidden><h2>Needs a core <small>ROM found, no installed core lists it</small></h2><div id="grid3" class="grid"></div></section>
     <p id="empty" hidden>No games here yet. Put ROM files in <code>roms/&lt;system&gt;/</code> and reload.</p>
   </main>
 </div>
@@ -33,7 +35,7 @@
   </div>
   <div id="stage"><div id="frameWrap"></div></div>
 </div>
-<script src="js/bot.pacman.js?v=52"></script>
-<script src="js/app.js?v=52"></script>
-<script src="js/trials.js?v=52"></script>
+<script src="js/bot.pacman.js?v=53"></script>
+<script src="js/app.js?v=53"></script>
+<script src="js/trials.js?v=53"></script>
 </body></html>
