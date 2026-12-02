@@ -4,6 +4,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $base = __DIR__;
 $cfg = json_decode(file_get_contents($base . '/cores/cores.json'), true);
+// Real names: cores/names.json maps a ROM short name to [full name, year, maker, parent] (see gen-names.mjs).
+$names = is_file($base . '/cores/names.json') ? (json_decode(file_get_contents($base . '/cores/names.json'), true) ?: []) : [];
 $out = ['data' => $cfg['data'], 'systems' => []];
 
 // Auto-discover wasm cores dropped into cores/<id>/ (needs <id>.wasm and a <id>.games or games.txt list of short names).
@@ -51,11 +53,14 @@ foreach ($cfg['systems'] as $s) {
                 }
                 // AI-capable = a memory reader exists, so an agent gets exact state and not only pixels.
                 $game['agent'] = is_file($base . '/states/' . $stem . '.lua');
+                if (isset($names[$stem])) {
+                    [$game['name'], $game['year'], $game['maker'], $game['parent']] = $names[$stem] + [null, '', '', ''];
+                }
             }
             $games[] = $game;
         }
     }
-    usort($games, fn($a, $b) => strcasecmp($a['title'], $b['title']));
+    usort($games, fn($a, $b) => strcasecmp($a['name'] ?? $a['title'], $b['name'] ?? $b['title']));
     $s['games'] = $games;
     unset($s['cores']); // the per-core game lists are large and only the server needs them
     $s['coreCount'] = count($cores);

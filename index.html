@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/mame.css?v=58">
+<link rel="stylesheet" href="css/mame.css?v=59">
 </head><body>
 <header class="top">
   <button id="menu" aria-label="Systems">☰</button>
@@ -19,7 +19,7 @@
   <main>
     <section id="recent" hidden><h2>Continue</h2><div class="row" id="recentRow"></div></section>
     <section id="favs" hidden><h2>Favourites</h2><div class="row" id="favRow"></div></section>
-    <h2 id="title">All games</h2>
+    <div class="headrow"><h2 id="title">All games</h2><div id="views" role="group" aria-label="Tile size"><button data-v="s" title="Small tiles" aria-label="Small tiles">S</button><button data-v="m" title="Medium tiles" aria-label="Medium tiles">M</button><button data-v="l" title="Large tiles" aria-label="Large tiles">L</button><button data-v="list" title="List with details" aria-label="List with details">☰ List</button></div></div>
     <section id="agentSec" hidden><h2>AI + you <small>exact game state for agents</small></h2><div id="grid" class="grid"></div></section>
     <section id="playSec" hidden><h2>Play only <small>no agent view yet, just you</small></h2><div id="grid2" class="grid"></div></section>
     <section id="nocoreSec" hidden><h2>Needs a core <small>ROM found, no installed core lists it</small></h2><div id="grid3" class="grid"></div></section>
@@ -37,8 +37,8 @@
   </div>
   <div id="stage"><div id="frameWrap"></div></div>
 </div>
-<script src="library.js?v=58" onerror="this.remove()"></script>
-<script src="js/bot.pacman.js?v=58"></script>
-<script src="js/app.js?v=58"></script>
-<script src="js/trials.js?v=58"></script>
+<script src="library.js?v=59" onerror="this.remove()"></script>
+<script src="js/bot.pacman.js?v=59"></script>
+<script src="js/app.js?v=59"></script>
+<script src="js/trials.js?v=59"></script>
 </body></html>

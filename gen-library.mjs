@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 const root = path.dirname(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'cores/cores.json'), 'utf8'));
+const names = fs.existsSync(path.join(root, 'cores/names.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'cores/names.json'), 'utf8')) : {};
 const out = { data: cfg.data, systems: [] };
 const isFile = p => fs.existsSync(p) && fs.statSync(p).isFile();
 
@@ -36,11 +37,13 @@ for (const s of cfg.systems) {
       if (s.engine === 'wasm') {
         if (map[stem] && installed[map[stem]]) game.core = map[stem]; else game.nocore = true;
         game.agent = isFile(path.join(root, 'states', stem + '.lua'));
+        const n = names[stem];
+        if (n) { game.name = n[0]; game.year = n[1]; game.maker = n[2]; game.parent = n[3]; }
       }
       games.push(game);
     }
   }
-  games.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  games.sort((a, b) => (a.name || a.title).localeCompare(b.name || b.title, undefined, { sensitivity: 'base' }));
   const o = { ...s, games, coreCount: cores.length, coresInstalled: Object.values(installed).filter(Boolean).length };
   delete o.cores;
   out.systems.push(o);

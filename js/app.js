@@ -37,13 +37,20 @@
     const c = document.createElement('div');
     c.className = 'card';
     const k = key(g.sys.id, g), h = hue(g.title);
-    c.innerHTML = '<div class="art"></div><div class="meta"><b></b><span></span></div><button class="star" aria-label="Favourite"></button>';
+    c.innerHTML = '<div class="art"></div><div class="meta"><b></b><code class="rn"></code><span class="sub"></span><span class="det"><i class="yr"></i><i class="mk"></i><i class="cr"></i><i class="sz"></i></span></div><button class="star" aria-label="Favourite"></button>';
     const art = c.querySelector('.art');
     art.style.setProperty('--h1', 'hsl(' + h + ',60%,60%)');
     art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,45%)');
-    art.textContent = g.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
-    c.querySelector('b').textContent = g.title;
-    c.querySelector('span').textContent = g.sys.name;
+    const full = g.name || g.title;
+    art.textContent = full.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+    c.querySelector('b').textContent = full;
+    c.querySelector('.rn').textContent = g.title;
+    c.querySelector('.sub').textContent = [g.year, g.maker].filter(Boolean).join(' · ') || g.sys.name;
+    c.querySelector('.yr').textContent = g.year || '';
+    c.querySelector('.mk').textContent = g.maker || g.sys.name;
+    c.querySelector('.cr').textContent = g.core || '';
+    c.querySelector('.sz').textContent = g.size ? (g.size >= 1048576 ? (g.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(g.size / 1024)) + ' KB') : '';
+    c.title = full + '\n' + g.title + (g.parent ? ' (clone of ' + g.parent + ')' : '');
     if (g.agent) { const t = document.createElement('i'); t.className = 'tag'; t.textContent = 'AI + YOU'; c.appendChild(t); }
     const st = c.querySelector('.star');
     st.textContent = favs.includes(k) ? '★' : '☆';
@@ -64,10 +71,18 @@
   function fill(el, games) { el.innerHTML = ''; games.forEach(g => el.appendChild(card(g))); }
 
   let showAllNoCore = false;
+  // Tile size / list view, remembered per browser: s, m, l or list.
+  let view = store.get('view', 'm');
+  function setView(v) {
+    view = v; store.set('view', v);
+    document.body.dataset.view = v;
+    document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    if (typeof draw === 'function' && lib) draw();
+  }
   function draw() {
     const q = query.toLowerCase();
     let games = cur === 'all' ? all() : (lib.systems.find(s => s.id === cur)?.games || []);
-    if (q) games = games.filter(g => g.title.toLowerCase().includes(q));
+    if (q) games = games.filter(g => [g.title, g.name, g.maker, g.year].some(v => (v || '').toLowerCase().includes(q)));
     $('title').textContent = (cur === 'all' ? 'All games' : lib.systems.find(s => s.id === cur).name) + (q ? ' — "' + query + '"' : '');
     const part = { agent: [], play: [], nocore: [] };
     $('title').title = location.protocol === 'file:' ? 'Opened from disk: the library lists games, but they only start from a web address (serve.bat or your server).' : '';
@@ -265,8 +280,8 @@
     // restart(i): a fresh game in that pane (one coin per run). seq(i): the latest event number, to count what happens from now on.
     restart: i => { const p = panes[i]; if (!p) return false; steer(i, null); p.data = null; p.prev = null; p.mem = {}; p.goal = null; p.frame.src = p.frame.src; return true; },
     seq: i => panes[i]?.seq || 0,
-    library: () => lib ? all().map(g => ({ title: g.title, system: g.sys.name, id: key(g.sys.id, g), core: g.core || g.sys.core, agent: !!g.agent, playable: !g.nocore })) : [],
-    open: titleOrId => { const q = String(titleOrId).toLowerCase(); const g = all().find(x => key(x.sys.id, x).toLowerCase() === q || x.title.toLowerCase() === q) || all().find(x => x.title.toLowerCase().includes(q)); if (!g) return false; play(g); return g.title; },
+    library: () => lib ? all().map(g => ({ title: g.title, name: g.name || g.title, year: g.year || '', maker: g.maker || '', system: g.sys.name, id: key(g.sys.id, g), core: g.core || g.sys.core, agent: !!g.agent, playable: !g.nocore })) : [],
+    open: titleOrId => { const q = String(titleOrId).toLowerCase(); const g = all().find(x => key(x.sys.id, x).toLowerCase() === q || x.title.toLowerCase() === q) || all().find(x => x.title.toLowerCase().includes(q) || (x.name || '').toLowerCase().includes(q)); if (!g) return false; play(g); return g.title; },
     maxSessions: n => { if (n !== undefined) setMax(n); return maxSessions(); },
     addPane: () => { if (panes.length && panes.length < maxSessions()) { addPane(panes[focused].g); return panes.length - 1; } return -1; },
     close: () => close(),
@@ -444,6 +459,8 @@
   $('menu').onclick = () => $('systems').classList.toggle('open');
   const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
   applyTheme(store.get('theme', ''));
+  document.querySelectorAll('#views button').forEach(b => { b.onclick = () => setView(b.dataset.v); });
+  setView(view);
   $('theme').onclick = () => {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
     const t = dark ? 'light' : 'dark'; store.set('theme', t); applyTheme(t);

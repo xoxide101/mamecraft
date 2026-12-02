@@ -117,3 +117,41 @@ h2{display:flex;align-items:baseline;gap:6px;color:var(--fg);font-size:.8rem;bor
 .card .tag{position:absolute;left:6px;top:6px;font-size:.65rem;font-weight:700;letter-spacing:.06em;padding:3px 7px;border-radius:10px;background:var(--acc2);color:#04201b;z-index:1}
 #empty{color:var(--dim);padding:30px 0;text-align:center}
 @media (max-width:560px){.mark{display:none}.top{gap:6px;padding-left:8px;padding-right:8px}.top button{padding:0 10px}}
+
+/* ---- Tile sizes and list view ---- */
+.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.headrow h2{flex:1;border:0;margin-bottom:0}
+#views{display:flex;gap:4px;margin-top:14px}
+#views button{min-height:34px;min-width:34px;padding:0 10px;border-radius:8px;font-size:.85rem}
+#views button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.card .meta{min-width:0}
+.card b{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-height:none}
+.card .rn{display:block;font:.72rem ui-monospace,Consolas,monospace;color:var(--acc2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .det{display:none}
+body[data-view=s] .grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+body[data-view=s] .grid .card .art{font-size:1.2rem;aspect-ratio:3/2}
+body[data-view=s] .grid .card .meta{padding:5px 7px}
+body[data-view=s] .grid .card b{font-size:.74rem;-webkit-line-clamp:2}
+body[data-view=s] .grid .card .sub,body[data-view=s] .grid .card .tag,body[data-view=s] .grid .card .star{display:none}
+body[data-view=l] .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+body[data-view=l] .grid .card .art{aspect-ratio:16/9;font-size:3rem}
+body[data-view=l] .grid .card b{font-size:1.1rem}
+body[data-view=l] .grid .card .meta{padding:12px 14px}
+body[data-view=l] .grid .card .sub{font-size:.85rem}
+body[data-view=list] .grid{display:flex;flex-direction:column;gap:4px}
+body[data-view=list] .grid .card{flex-direction:row;align-items:center;border-radius:10px;padding:4px 56px 4px 4px;gap:12px}
+body[data-view=list] .grid .card .art{width:44px;height:44px;aspect-ratio:auto;flex:none;font-size:1rem;border-radius:8px;overflow:hidden}
+body[data-view=list] .grid .card .meta{flex:1;display:flex;align-items:center;gap:12px;padding:0}
+body[data-view=list] .grid .card b{flex:1 1 40%;-webkit-line-clamp:1;font-size:.95rem}
+body[data-view=list] .grid .card .rn{flex:0 0 120px;margin:0}
+body[data-view=list] .grid .card .sub{display:none}
+body[data-view=list] .grid .card .det{display:flex;flex:1 1 45%;gap:12px;color:var(--dim);font-size:.8rem}
+body[data-view=list] .grid .card .det i{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-view=list] .grid .card .yr{flex:0 0 40px}
+body[data-view=list] .grid .card .mk{flex:1 1 160px}
+body[data-view=list] .grid .card .cr{flex:0 0 80px;color:var(--acc2)}
+body[data-view=list] .grid .card .sz{flex:0 0 64px;text-align:right}
+body[data-view=list] .grid .card .tag{left:56px;top:50%;transform:translateY(-50%);display:none}
+body[data-view=list] .grid .card .star{top:50%;transform:translateY(-50%);right:6px;min-height:36px;min-width:36px}
+body[data-view=list] .grid .card:hover{transform:none}
+@media (max-width:700px){body[data-view=list] .grid .card .det{display:none}body[data-view=list] .grid .card .rn{flex:0 0 90px}}
