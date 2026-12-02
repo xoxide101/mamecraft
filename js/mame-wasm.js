@@ -11,13 +11,19 @@
   document.getElementById('game').appendChild(cv);
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // WASD plays as the arrow keys.
-  // Input: "stick" plays like a joystick (WASD = arrows); "keys" sends every key as typed, for computers, and turns on MAME's natural keyboard.
-  let inputMode = q.get('i') === 'keys' ? 'keys' : 'stick';
-  // Switching modes needs no restart: the page tells the running game, and the Lua helper flips MAME's natural keyboard.
-  window.craftSetInput = m => { inputMode = m === 'keys' ? 'keys' : 'stick'; try { FS.writeFile('/nat.txt', inputMode === 'keys' ? '1' : '0'); } catch (e) {} };
+  // Input sources, each switched on its own (the page sets ?m=wasd,arrows,pad,mouse,keys and can change them live):
+  //   wasd = WASD plays as the arrow keys, arrows = real arrow keys reach the game, pad = gamepad/joystick, mouse = trackball/paddle/gun,
+  //   keys = everything typed goes to the machine through MAME's natural keyboard (computers).
+  const inp = { wasd: false, arrows: false, pad: false, mouse: false, keys: false };
+  (q.has('m') ? q.get('m').split(',') : (q.get('i') === 'keys' ? ['arrows', 'pad', 'mouse', 'keys'] : ['wasd', 'arrows', 'pad', 'mouse'])).forEach(f => { if (f in inp) inp[f] = true; });
+  window.craftSetInput = o => {
+    if (o && typeof o === 'object') Object.keys(inp).forEach(k => { if (k in o) inp[k] = !!o[k]; });
+    try { FS.writeFile('/nat.txt', inp.keys ? '1' : '0'); } catch (e) {}
+    if (window.craftReleaseAll) window.craftReleaseAll();
+  };
   const wasd = { KeyW: ['ArrowUp', 38], KeyA: ['ArrowLeft', 37], KeyS: ['ArrowDown', 40], KeyD: ['ArrowRight', 39] };
   const remap = e => {
-    if (inputMode !== 'stick') return;
+    if (!inp.wasd || inp.keys) return;
     const m = wasd[e.code];
     if (!m) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -27,6 +33,14 @@
   };
   window.addEventListener('keydown', remap, true);
   window.addEventListener('keyup', remap, true);
+  // Real arrow keys can be switched off; the page's own key events (bot, pad, WASD) are not real and always pass.
+  const arrowKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  const gateArrows = e => { if (e.isTrusted && arrowKeys.has(e.key) && !inp.arrows && !inp.keys) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  window.addEventListener('keydown', gateArrows, true);
+  window.addEventListener('keyup', gateArrows, true);
+  // Mouse (trackball, paddle, light gun) can be switched off the same way; clicking still focuses the game.
+  ['mousemove', 'mousedown', 'mouseup', 'wheel', 'pointermove', 'pointerdown', 'pointerup'].forEach(t => window.addEventListener(t, e => { if (e.isTrusted && !inp.mouse) e.stopImmediatePropagation(); }, true));
+  window.addEventListener('pointerdown', () => cv.focus(), true);
   let rom;
   let lua = null;
   // Extra zips MAME may need beside the game: parent sets (merged), BIOS and device ROMs. They are found by retrying:
@@ -82,13 +96,13 @@
   const typed = [];
   const keyText = e => (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) ? e.key : ({ Enter: '\n', Backspace: '\b', Tab: '\t' })[e.key] || null;
   window.addEventListener('keydown', e => {
-    if (inputMode !== 'keys' || !window.craftNK) return;
+    if (!inp.keys || !window.craftNK) return;
     const t = keyText(e);
     if (t === null) return;
     e.stopImmediatePropagation(); e.preventDefault();
     typed.push(t);
   }, true);
-  window.addEventListener('keyup', e => { if (inputMode === 'keys' && window.craftNK && keyText(e) !== null) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('keyup', e => { if (inp.keys && window.craftNK && keyText(e) !== null) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   setInterval(() => {
     if (!typed.length || typeof FS === 'undefined') return;
     try { if (FS.analyzePath('/post.txt').exists) return; FS.writeFile('/post.txt', typed.splice(0).join('')); } catch (e) {}
@@ -125,13 +139,17 @@
       const k = K[n];
       cv.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: k[0], code: k[2] || k[0], keyCode: k[1], which: k[1], bubbles: true, cancelable: true }));
     };
+    window.craftReleaseAll = () => Object.keys(down).forEach(n => send(n, false));
+    // Axes are read relative to where they rested when the pad was first seen, so a pad that rests at -1 (or drifts) cannot hold a direction down.
+    let rest = null, restId = null;
     const tick = () => {
       const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(x => x && x.connected);
-      if (g) {
-        const b = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = i => g.axes[i] || 0;
+      if (g && inp.pad) {
+        if (restId !== g.index + g.id) { restId = g.index + g.id; rest = g.axes.slice(); }
+        const b = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = i => (g.axes[i] || 0) - (rest[i] || 0);
         send('up', b(12) || ax(1) < -0.5); send('down', b(13) || ax(1) > 0.5); send('left', b(14) || ax(0) < -0.5); send('right', b(15) || ax(0) > 0.5);
         send('b0', b(0)); send('b1', b(1)); send('b2', b(2)); send('b3', b(3)); send('start', b(9)); send('coin', b(8));
-      }
+      } else window.craftReleaseAll();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -140,7 +158,7 @@
     canvas: cv,
     arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(lua ? ['-autoboot_script', '/state.lua'] : []),
     locateFile: p => 'cores/' + core + '/' + p,
-    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); chds.forEach(([n, d]) => { FS.mkdir('/roms/' + n); FS.writeFile('/roms/' + n + '/' + n + '.chd', d, { canOwn: true }); }); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
+    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); chds.forEach(([n, d]) => { FS.mkdir('/roms/' + n); FS.writeFile('/roms/' + n + '/' + n + '.chd', d, { canOwn: true }); }); if (lua) FS.writeFile('/state.lua', lua); if (inp.keys) FS.writeFile('/nat.txt', '1'); }],
     postRun: [() => { try { if (extraNames.length) localStorage.setItem(depKey, extraNames.join(',')); } catch (e) {} post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
       if (t.startsWith('CRAFTIN ')) { try { window.craftInputs = JSON.parse(t.slice(8)); post('inputs', { list: window.craftInputs }); } catch (e) {} return; }

@@ -190,3 +190,6 @@ body[data-view=list] .grid .card:hover{transform:none}
 .ctl th{text-align:left;color:var(--dim);font-weight:600;border-bottom:1px solid var(--line);padding:3px 8px 3px 0}
 .ctl td{padding:3px 8px 3px 0;border-bottom:1px solid #ffffff10;vertical-align:top;font-family:ui-monospace,Consolas,monospace;font-size:.78rem}
 .ctl p{color:var(--dim);margin:6px 0}
+.inps{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.inps button{min-height:36px;min-width:36px;padding:0 8px;border:0;background:transparent;font-size:.8rem;border-radius:8px;opacity:.6}
+.inps button.on{background:var(--acc);color:#fff;opacity:1}
