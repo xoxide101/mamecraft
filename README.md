@@ -27,3 +27,5 @@ Project code: MIT. The MAME cores are MAME 0.289 builds (GPL-2.0+ / BSD-3-Clause
 
 ## Running from disk
 Open `index.html` directly (file://) and run `node gen-library.mjs` first; it writes `library.js`, the same scan `api.php` does on a server. Rerun it after adding ROMs or cores.
+
+Browsers block loading ROMs and cores from file://, so the library lists but games will not start that way. For local play run `serve.bat` (PHP, http://localhost:8080) instead.
