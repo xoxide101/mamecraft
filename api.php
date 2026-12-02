@@ -62,4 +62,9 @@ foreach ($cfg['systems'] as $s) {
     $s['coresInstalled'] = count(array_filter($installed));
     $out['systems'][] = $s;
 }
-echo json_encode($out, JSON_UNESCAPED_SLASHES);
+$json = json_encode($out, JSON_UNESCAPED_SLASHES);
+// Every scan also refreshes library.js, so the page lists the same games when opened from disk without PHP.
+$js = 'window.CRAFT_LIBRARY = ' . $json . ";\n";
+$target = $base . '/library.js';
+if (!is_file($target) || @file_get_contents($target) !== $js) @file_put_contents($target, $js);
+echo $json;
