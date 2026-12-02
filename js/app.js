@@ -69,6 +69,8 @@
     if (q) games = games.filter(g => g.title.toLowerCase().includes(q));
     $('title').textContent = (cur === 'all' ? 'All games' : lib.systems.find(s => s.id === cur).name) + (q ? ' — "' + query + '"' : '');
     const part = { agent: [], play: [], nocore: [] };
+    // A stale cached index.html lacks the new sections: reload once with a cache-buster instead of showing nothing.
+    if (!$('agentSec')) { if (!/[?&]r=/.test(location.search)) location.replace(location.pathname + '?r=' + Date.now()); return; }
     games.forEach(g => (g.nocore ? part.nocore : g.agent ? part.agent : part.play).push(g));
     [['agentSec', 'grid', 'agent'], ['playSec', 'grid2', 'play'], ['nocoreSec', 'grid3', 'nocore']].forEach(([sec, grid, k]) => {
       $(sec).hidden = !part[k].length; fill($(grid), part[k]);
