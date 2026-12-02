@@ -24,3 +24,6 @@ Design notes, findings and open items are in [docs/NOTES.md](docs/NOTES.md).
 
 ## Licence
 Project code: MIT. The MAME cores are MAME 0.289 builds (GPL-2.0+ / BSD-3-Clause, source: https://github.com/mamedev/mame tag `mame0289`).
+
+## Running from disk
+Open `index.html` directly (file://) and run `node gen-library.mjs` first; it writes `library.js`, the same scan `api.php` does on a server. Rerun it after adding ROMs or cores.

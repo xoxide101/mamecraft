@@ -11,7 +11,7 @@
 
   async function load() {
     try { lib = await (await fetch('api.php', { cache: 'no-store' })).json(); }
-    catch (e) { lib = { data: '', systems: [] }; }
+    catch (e) { lib = window.CRAFT_LIBRARY || { data: '', systems: [] }; }
     lib.systems.forEach(s => s.games.forEach(g => { g.sys = s; }));
     drawNav(); draw();
   }
