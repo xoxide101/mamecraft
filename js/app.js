@@ -63,6 +63,7 @@
 
   function fill(el, games) { el.innerHTML = ''; games.forEach(g => el.appendChild(card(g))); }
 
+  let showAllNoCore = false;
   function draw() {
     const q = query.toLowerCase();
     let games = cur === 'all' ? all() : (lib.systems.find(s => s.id === cur)?.games || []);
@@ -73,7 +74,15 @@
     if (!$('agentSec')) { if (!/[?&]r=/.test(location.search)) location.replace(location.pathname + '?r=' + Date.now()); return; }
     games.forEach(g => (g.nocore ? part.nocore : g.agent ? part.agent : part.play).push(g));
     [['agentSec', 'grid', 'agent'], ['playSec', 'grid2', 'play'], ['nocoreSec', 'grid3', 'nocore']].forEach(([sec, grid, k]) => {
-      $(sec).hidden = !part[k].length; fill($(grid), part[k]);
+      $(sec).hidden = !part[k].length;
+      const cap = k === 'nocore' && !showAllNoCore && part[k].length > 48 ? 48 : part[k].length;
+      fill($(grid), part[k].slice(0, cap));
+      if (cap < part[k].length) {
+        const more = document.createElement('button');
+        more.textContent = 'Show ' + (part[k].length - cap) + ' more';
+        more.onclick = () => { showAllNoCore = true; draw(); };
+        $(grid).appendChild(more);
+      }
     });
     $('empty').hidden = games.length > 0;
     $('empty').innerHTML = q ? 'Nothing matches that search.' : 'No games here yet. Put ROM files in <code>roms/&lt;system&gt;/</code> and reload; cores are found automatically.';
