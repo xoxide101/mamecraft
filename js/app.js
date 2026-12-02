@@ -70,6 +70,7 @@
     if (q) games = games.filter(g => g.title.toLowerCase().includes(q));
     $('title').textContent = (cur === 'all' ? 'All games' : lib.systems.find(s => s.id === cur).name) + (q ? ' — "' + query + '"' : '');
     const part = { agent: [], play: [], nocore: [] };
+    $('title').title = location.protocol === 'file:' ? 'Opened from disk: the library lists games, but they only start from a web address (serve.bat or your server).' : '';
     // A stale cached index.html lacks the new sections: reload once with a cache-buster instead of showing nothing.
     if (!$('agentSec')) { if (!/[?&]r=/.test(location.search)) location.replace(location.pathname + '?r=' + Date.now()); return; }
     games.forEach(g => (g.nocore ? part.nocore : g.agent ? part.agent : part.play).push(g));
@@ -92,6 +93,7 @@
   }
 
   function play(g) {
+    if (location.protocol === 'file:') { alert('Games cannot start from a file:// page (the browser blocks loading ROMs and cores). Run serve.bat and open http://localhost:8080, or open the copy on your server.'); return; }
     if (g.nocore) { alert(g.title + ': no installed core lists this game yet. Unpack the matching core zip into cores/<id>/.'); return; }
     const k = key(g.sys.id, g);
     recent = [k, ...recent.filter(x => x !== k)].slice(0, 12); store.set('recent', recent);
