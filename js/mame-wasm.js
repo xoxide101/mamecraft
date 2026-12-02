@@ -31,7 +31,9 @@
   let lua = null;
   // Extra zips MAME may need beside the game: parent sets (merged), BIOS and device ROMs. They are found by retrying:
   // when MAME reports "NOT FOUND (tried in a b c)" the frame reloads once more with those zips added (?x=a,b).
-  const extraNames = (q.get('x') || '').split(',').filter(Boolean);
+  const depKey = 'mamecraft.deps.' + game;
+  let remembered = ''; try { remembered = localStorage.getItem(depKey) || ''; } catch (e) {}
+  const extraNames = (q.get('x') || remembered).split(',').filter(Boolean);
   const attempt = +(q.get('n') || 0);
   const zipUrls = n => ['roms/' + encodeURIComponent(sys) + '/_devices/' + n + '.zip', 'roms/' + encodeURIComponent(sys) + '/' + n + '.zip'];
   const fetchZip = async n => {
@@ -125,7 +127,7 @@
     arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(lua ? ['-autoboot_script', '/state.lua'] : []),
     locateFile: p => 'cores/' + core + '/' + p,
     preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
-    postRun: [() => { post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
+    postRun: [() => { try { if (extraNames.length) localStorage.setItem(depKey, extraNames.join(',')); } catch (e) {} post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
       if (t.startsWith('CRAFTNK')) { window.craftNK = t.trim().endsWith('1'); return; }
       if (t.startsWith('CRAFT ')) { try { window.craftState = JSON.parse(t.slice(6)); } catch (e) {} return; }
