@@ -503,6 +503,9 @@
     pressWhenReady: async (i, name, ms = 900) => {
       const p = panes[i], sleep = t => new Promise(r => setTimeout(r, t));
       if (!p) return false;
+      // Games without a memory reader never produce data, so press straight away instead of waiting for it.
+      // A short tap: some boards (Atari) ignore a coin switch that stays down too long, as if it were jammed.
+      if (!p.g.agent) return press(i, name, Math.min(ms, 250));
       for (let t = 0; t < 60 && !p.data; t++) await sleep(500);
       if (!p.data) return press(i, name, ms);
       for (let t = 0; t < 400 && !(p.data && p.data.ready); t++) { MameCraft.say(i, 'waiting for the menu...'); await sleep(500); }
