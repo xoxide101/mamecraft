@@ -12,7 +12,9 @@
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // WASD plays as the arrow keys.
   // Input: "stick" plays like a joystick (WASD = arrows); "keys" sends every key as typed, for computers, and turns on MAME's natural keyboard.
-  const inputMode = q.get('i') === 'keys' ? 'keys' : 'stick';
+  let inputMode = q.get('i') === 'keys' ? 'keys' : 'stick';
+  // Switching modes needs no restart: the page tells the running game, and the Lua helper flips MAME's natural keyboard.
+  window.craftSetInput = m => { inputMode = m === 'keys' ? 'keys' : 'stick'; try { FS.writeFile('/nat.txt', inputMode === 'keys' ? '1' : '0'); } catch (e) {} };
   const wasd = { KeyW: ['ArrowUp', 38], KeyA: ['ArrowLeft', 37], KeyS: ['ArrowDown', 40], KeyD: ['ArrowRight', 39] };
   const remap = e => {
     if (inputMode !== 'stick') return;
@@ -59,7 +61,7 @@
   window.addEventListener('unhandledrejection', () => setTimeout(retry, 800));
   // Optional per-game memory script: states/<game>.lua feeds window.craftState for the exact text view.
   try { const r = await fetch('states/' + game + '.lua'); if (r.ok) lua = await r.text(); } catch (e) {}
-  if (!lua && inputMode === 'keys') { try { const r = await fetch('states/_keys.lua'); if (r.ok) lua = await r.text(); } catch (e) {} }
+  if (!lua) { try { const r = await fetch('states/_keys.lua'); if (r.ok) lua = await r.text(); } catch (e) {} }
   // Keys mode types through MAME's natural keyboard (the Lua helper reports craftNK when the machine accepts typing).
   const typed = [];
   const keyText = e => (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) ? e.key : ({ Enter: '\n', Backspace: '\b', Tab: '\t' })[e.key] || null;
@@ -120,9 +122,9 @@
   })();
   window.Module = {
     canvas: cv,
-    arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(inputMode === 'keys' ? ['-natural'] : []).concat(lua ? ['-autoboot_script', '/state.lua'] : []),
+    arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(lua ? ['-autoboot_script', '/state.lua'] : []),
     locateFile: p => 'cores/' + core + '/' + p,
-    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); if (lua) FS.writeFile('/state.lua', lua); }],
+    preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
     postRun: [() => { post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
       if (t.startsWith('CRAFTNK')) { window.craftNK = t.trim().endsWith('1'); return; }

@@ -301,7 +301,13 @@
       else if (a === 'gfx') { MameCraft.graphics(panes.indexOf(pane), pane.el.classList.contains('nogfx')); }
       else if (a === 'snd') { MameCraft.sound(panes.indexOf(pane), !pane.snd); }
       else if (a === 'bot') { MameCraft.bot(i, !pane.bot); e.target.classList.toggle('on', !!pane.bot); }
-      else if (a === 'inp') { steer(i, null); pane.inp = pane.inp === 'keys' ? 'stick' : 'keys'; store.set('inp:' + g.title, pane.inp); pane.params.set('i', pane.inp); showInp(); pane.data = null; pane.frame.src = 'play.html?' + pane.params; }
+      else if (a === 'inp') {
+        pane.inp = pane.inp === 'keys' ? 'stick' : 'keys'; store.set('inp:' + g.title, pane.inp); pane.params.set('i', pane.inp); showInp();
+        // Switch live; only a frame without the hook is reloaded.
+        const w = pane.frame.contentWindow;
+        if (w && typeof w.craftSetInput === 'function') { steer(i, null); w.craftSetInput(pane.inp); }
+        else { pane.data = null; pane.frame.src = 'play.html?' + pane.params; }
+      }
       else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
       else if (a === 'txt') el.classList.toggle('showtext');
       else if (a === 'agent') { el.classList.toggle('agent'); e.target.classList.toggle('on', el.classList.contains('agent')); renderAgent(pane, true); }
