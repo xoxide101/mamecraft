@@ -14,7 +14,7 @@
   // Input sources, each switched on its own (the page sets ?m=wasd,arrows,pad,mouse,keys and can change them live):
   //   wasd = WASD plays as the arrow keys, arrows = real arrow keys reach the game, pad = gamepad/joystick, mouse = trackball/paddle/gun,
   //   keys = everything typed goes to the machine through MAME's natural keyboard (computers).
-  const inp = { wasd: false, arrows: false, pad: false, mouse: false, keys: false };
+  const inp = { wasd: false, arrows: false, pad: false, mouse: false, keys: false, ball: false, spin: false };
   (q.has('m') ? q.get('m').split(',') : (q.get('i') === 'keys' ? ['arrows', 'pad', 'mouse', 'keys'] : ['wasd', 'arrows', 'pad', 'mouse'])).forEach(f => { if (f in inp) inp[f] = true; });
   window.craftSetInput = o => {
     if (o && typeof o === 'object') Object.keys(inp).forEach(k => { if (k in o) inp[k] = !!o[k]; });
@@ -41,6 +41,27 @@
   // Mouse (trackball, paddle, light gun) can be switched off the same way; clicking still focuses the game.
   ['mousemove', 'mousedown', 'mouseup', 'wheel', 'pointermove', 'pointerdown', 'pointerup'].forEach(t => window.addEventListener(t, e => { if (e.isTrusted && !inp.mouse) e.stopImmediatePropagation(); }, true));
   window.addEventListener('pointerdown', () => cv.focus(), true);
+  // Trackball: the mouse is captured (pointer lock) so it moves without edges, like a real ball.
+  window.addEventListener('pointerdown', e => { if (e.isTrusted && inp.ball && inp.mouse && document.pointerLockElement !== cv && cv.requestPointerLock) { try { cv.requestPointerLock(); } catch (er) {} } }, true);
+  // Spinner / dial / paddle: MAME turns these with the Left/Right keys as well as the mouse, and that is reliable here, so the wheel,
+  // the [ and ] keys and a pad's right stick are turned into short Left/Right taps (longer tap = faster turn).
+  const spinHold = {};
+  const spin = dx => {
+    if (!dx) return;
+    const name = dx > 0 ? 'ArrowRight' : 'ArrowLeft', kc = dx > 0 ? 39 : 37;
+    const fire = type => cv.dispatchEvent(new KeyboardEvent(type, { key: name, code: name, keyCode: kc, which: kc, bubbles: true, cancelable: true }));
+    if (spinHold[name]) { clearTimeout(spinHold[name]); } else fire('keydown');
+    spinHold[name] = setTimeout(() => { delete spinHold[name]; fire('keyup'); }, 30 + Math.min(Math.abs(dx), 40) * 4);
+  };
+  window.craftSpin = spin;
+  window.addEventListener('wheel', e => { if (e.isTrusted && inp.spin) { e.stopImmediatePropagation(); e.preventDefault(); spin(Math.sign(e.deltaY || e.deltaX) * 12); } }, { capture: true, passive: false });
+  const spinKey = e => {
+    if (!inp.spin || inp.keys || (e.code !== 'BracketLeft' && e.code !== 'BracketRight')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === 'keydown') spin(e.code === 'BracketRight' ? 14 : -14);
+  };
+  window.addEventListener('keydown', spinKey, true);
+  window.addEventListener('keyup', spinKey, true);
   let rom;
   let lua = null;
   // Extra zips MAME may need beside the game: parent sets (merged), BIOS and device ROMs. They are found by retrying:
@@ -149,6 +170,7 @@
         const b = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = i => (g.axes[i] || 0) - (rest[i] || 0);
         send('up', b(12) || ax(1) < -0.5); send('down', b(13) || ax(1) > 0.5); send('left', b(14) || ax(0) < -0.5); send('right', b(15) || ax(0) > 0.5);
         send('b0', b(0)); send('b1', b(1)); send('b2', b(2)); send('b3', b(3)); send('start', b(9)); send('coin', b(8));
+        if (inp.spin && g.axes.length > 2) { const sx = ax(2); if (Math.abs(sx) > 0.15) window.craftSpin(Math.round(sx * 20)); }
       } else window.craftReleaseAll();
       requestAnimationFrame(tick);
     };
