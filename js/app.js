@@ -316,6 +316,27 @@
     para('"Bound to" lists the keyboard keys and joystick codes MAME accepts for that control, separated by "or". Defaults are in use; there is no remapping yet.');
     if (!list.some(r => /start/i.test(r.n))) para('This game reports no separate Start buttons: players join with their own fire button (Button 1), so the Start button above does nothing here.');
   }
+  // Key legend: a small strip over every pane with the keys for Up/Down/Left/Right, Coin, Start and buttons A B X Y.
+  // Built from the bindings MAME reports for player 1; before they arrive (or if a control is missing) the MameCraft defaults are shown.
+  function renderLegend(p) {
+    const box = p.leg; if (!box) return;
+    if (store.get('legend', true) === false) { box.hidden = true; return; }
+    const list = (p.inputs || []).filter(r => r.p === 0);
+    const short = s => String(s || '').split(' or ').map(x => x.trim()).filter(x => x && !/mouse|gun|joy|lightgun|stick/i.test(x))[0] || '';
+    const nice = s => s.replace('Left Ctrl', 'L-Ctrl').replace('Right Ctrl', 'R-Ctrl').replace('Left Alt', 'L-Alt').replace('Left Shift', 'L-Shift').replace('Right Shift', 'R-Shift').replace('Keypad ', 'Pad ').replace('Space', 'Space');
+    const find = re => { const r = list.find(x => re.test(x.n)); return r ? nice(short(r.k || r.d)) : ''; };
+    const w = p.inp && p.inp.wasd;
+    const dir = (re, d, wk) => (w ? wk + ' / ' : '') + (find(re) || d);
+    const items = [
+      ['↑', dir(/ Up$/, 'Up', 'W')], ['↓', dir(/ Down$/, 'Down', 'S')], ['←', dir(/ Left$/, 'Left', 'A')], ['→', dir(/ Right$/, 'Right', 'D')],
+      ['Coin', (p.inputs || []).length ? (nice(short((p.inputs.find(x => /^Coin 1$/.test(x.n)) || {}).k)) || '5') : '5'],
+      ['Start', find(/^(1 Player Start|P1 Start|Start 1)$/i) || ((p.inputs || []).length && !(p.inputs || []).some(x => /start/i.test(x.n)) ? 'fire' : '1')],
+      ['A', find(/ Button 1$/) || 'Ctrl'], ['B', find(/ Button 2$/) || 'Alt'], ['X', find(/ Button 3$/) || 'Space'], ['Y', find(/ Button 4$/) || 'Shift']
+    ];
+    box.innerHTML = '';
+    items.forEach(([k, v]) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = k; s.append(b, ' ' + v); box.appendChild(s); });
+    box.hidden = false;
+  }
   function addPane(g) {
     if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
     // Input sources, each its own switch. Arcade: WASD + arrows + pad + mouse. Computers: typing + arrows + pad + mouse.
@@ -325,10 +346,10 @@
     const p = new URLSearchParams({ s: g.sys.dir || g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, m: inpList(inp) });
     const el = document.createElement('div');
     el.className = 'pane';
-    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><span class="inps" role="group" aria-label="Input sources"><button data-i="wasd" title="WASD plays as the arrow keys">WASD</button><button data-i="arrows" title="Arrow keys">↑↓←→</button><button data-i="pad" title="Gamepad / joystick">🎮</button><button data-i="mouse" title="Mouse: paddle, light gun, cursor">🖱</button><button data-i="ball" title="Trackball: click the game to capture the mouse (Esc releases it)">🎱</button><button data-i="spin" title="Spinner / dial / paddle: mouse wheel, [ and ] keys, or a pad right stick">🌀</button><button data-i="keys" title="Keyboard: everything you type goes to the machine (computers)">⌨</button></span><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="ctl" aria-label="Show the controls and key bindings" title="Controls: the keys and joystick buttons this game uses">Controls</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><div class="ctl" hidden></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
+    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><span class="inps" role="group" aria-label="Input sources"><button data-i="wasd" title="WASD plays as the arrow keys">WASD</button><button data-i="arrows" title="Arrow keys">↑↓←→</button><button data-i="pad" title="Gamepad / joystick">🎮</button><button data-i="mouse" title="Mouse: paddle, light gun, cursor">🖱</button><button data-i="ball" title="Trackball: click the game to capture the mouse (Esc releases it)">🎱</button><button data-i="spin" title="Spinner / dial / paddle: mouse wheel, [ and ] keys, or a pad right stick">🌀</button><button data-i="keys" title="Keyboard: everything you type goes to the machine (computers)">⌨</button></span><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="leg" aria-label="Show or hide the key legend" title="Key legend on the game">Keys</button><button data-a="ctl" aria-label="Show the controls and key bindings" title="Controls: the keys and joystick buttons this game uses">Controls</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><div class="ctl" hidden></div><div class="legend" hidden></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
     el.querySelector('.plabel').textContent = 'Player ' + (panes.length + 1) + ' · ' + g.title;
     el.querySelector('iframe').src = 'play.html?' + p;
-    const pane = { g, el, ctl: el.querySelector('.ctl'), frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
+    const pane = { g, el, ctl: el.querySelector('.ctl'), leg: el.querySelector('.legend'), frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
     const showInp = () => el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', !!pane.inp[b.dataset.i]));
     showInp();
     el.addEventListener('pointerdown', () => { focused = panes.indexOf(pane); panes.forEach(x => x.el.classList.toggle('focus', x === pane)); });
@@ -343,7 +364,7 @@
         if (o[sw] && sw === 'wasd') o.keys = false;
         if (o[sw] && sw === 'ball') o.mouse = true;
         if (!o[sw] && sw === 'mouse') o.ball = false;
-        store.set('inp2:' + g.title, o); pane.params.set('m', inpList(o)); showInp(); steer(i, null);
+        store.set('inp2:' + g.title, o); pane.params.set('m', inpList(o)); showInp(); renderLegend(pane); steer(i, null);
         const w = pane.frame.contentWindow;
         if (w && typeof w.craftSetInput === 'function') w.craftSetInput(o);
         return;
@@ -354,6 +375,7 @@
       else if (a === 'snd') { MameCraft.sound(panes.indexOf(pane), !pane.snd); }
       else if (a === 'bot') { MameCraft.bot(i, !pane.bot); e.target.classList.toggle('on', !!pane.bot); }
       else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
+      else if (a === 'leg') { store.set('legend', store.get('legend', true) === false); panes.forEach(renderLegend); e.target.classList.toggle('on', store.get('legend', true) !== false); }
       else if (a === 'ctl') { const open = !pane.ctl.hidden; pane.ctl.hidden = open; e.target.classList.toggle('on', !open); if (!open) renderControls(pane); }
       else if (a === 'txt') el.classList.toggle('showtext');
       else if (a === 'agent') { el.classList.toggle('agent'); e.target.classList.toggle('on', el.classList.contains('agent')); renderAgent(pane, true); }
@@ -675,7 +697,7 @@
   window.addEventListener('message', e => {
     if (e.data?.craft !== 'mame') return;
     const pane = panes.find(p => p.frame.contentWindow === e.source);
-    if (e.data.type === 'inputs' && pane) { pane.inputs = e.data.list || []; if (!pane.ctl.hidden) renderControls(pane); return; }
+    if (e.data.type === 'inputs' && pane) { pane.inputs = e.data.list || []; if (!pane.ctl.hidden) renderControls(pane); renderLegend(pane); return; }
     if (e.data.type === 'data' && pane) { pane.data = e.data.data || null; pane.fps = e.data.fps; trackEvents(pane); botStep(pane); return; }
     if (e.data.type === 'text' && pane) {
       pane.text = e.data.text; pane.data = e.data.data || null; pane.fps = e.data.fps;

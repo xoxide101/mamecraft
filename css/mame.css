@@ -193,3 +193,8 @@ body[data-view=list] .grid .card:hover{transform:none}
 .inps{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .inps button{min-height:36px;min-width:36px;padding:0 8px;border:0;background:transparent;font-size:.8rem;border-radius:8px;opacity:.6}
 .inps button.on{background:var(--acc);color:#fff;opacity:1}
+
+/* ---- Key legend ---- */
+.legend{position:absolute;left:8px;right:8px;bottom:26px;z-index:4;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;pointer-events:none;padding:5px 8px;border-radius:10px;background:#000b;color:#ddd;font:600 .74rem ui-monospace,Consolas,monospace}
+.legend[hidden]{display:none}
+.legend b{color:var(--acc);margin-right:2px}
