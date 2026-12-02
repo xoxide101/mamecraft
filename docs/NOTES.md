@@ -5,7 +5,9 @@ A shared practice space where people and AI agents play the same game, watch eac
 
 ## What works
 - Pac-Man and Ms. Pac-Man: boot, exact text decode, bot, events, Trials. Jr. Pac-Man boots but only has the rough pixel view.
-- Multi-core loading; every maker family core builds and loads on demand.
+- 51 MAME 0.289 cores (maker families plus computers, chess, fruit, slots, pinball, handhelds, extras, more, heavy). Smoke-tested one game from most families; Pac-Man family also tested in depth.
+- Library: Arcade and Computers & consoles split, S/M/L/List/Carousel views, names, artwork, auto scan, Keys/Stick input, gamepad.
+- CHD disk images load from oms/mame/chd/<game>/ (Gauntlet Dark Legacy runs).
 - Session cap, FPS labels, slow-machine watchdog (warns below 20 fps with 3+ panes).
 
 ## Technical findings
@@ -20,4 +22,7 @@ A shared practice space where people and AI agents play the same game, watch eac
 - Decoder for Jr. Pac-Man; Ms. Pac-Man ghost-house coordinates; lives-per-coin setting; recording human input.
 - EmulatorJS input adapter for console systems.
 - Tic-tac-toe and a "choose not to play, and say why" action.
-- No end-to-end test yet of games from every family core.
+- No end-to-end test yet of games from every core; some device-ROM-heavy computers (e.g. so30h) stay black.
+- CHDs over about 1.5 GB (Area 51, Maximum Force) will not fit in browser memory; a streaming loader would be needed.
+- Clones inside merged parent zips are not listed as separate games.
+- Police Trainer needs the smt2000 device ROM added to oms/mame/_devices/.
