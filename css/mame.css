@@ -155,3 +155,27 @@ body[data-view=list] .grid .card .tag{left:56px;top:50%;transform:translateY(-50
 body[data-view=list] .grid .card .star{top:50%;transform:translateY(-50%);right:6px;min-height:36px;min-width:36px}
 body[data-view=list] .grid .card:hover{transform:none}
 @media (max-width:700px){body[data-view=list] .grid .card .det{display:none}body[data-view=list] .grid .card .rn{flex:0 0 90px}}
+.card .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.card .art img.logo{object-fit:contain;padding:10%;background:#0d0a18}
+#views #imgToggle{margin-left:8px}
+
+/* ---- Carousel ---- */
+#carousel{padding:6px 0 20px}
+#cbread{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+#cbread button{min-height:34px;border:0;background:transparent;color:var(--dim);font-size:.9rem;padding:0 8px}
+#cbread button.on{color:var(--acc);font-weight:700}
+#cstage{position:relative;height:min(52vh,420px);perspective:1100px;overflow:hidden;outline:0;touch-action:pan-y;user-select:none;cursor:grab}
+.citem{position:absolute;left:50%;top:50%;width:min(230px,52vw);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s;cursor:pointer;transform-style:preserve-3d}
+.citem .cart{aspect-ratio:4/3;border-radius:14px;overflow:hidden;position:relative;display:grid;place-items:center;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;font:900 2.4rem "Arial Black",system-ui,sans-serif;text-shadow:0 2px 8px #0008;box-shadow:0 14px 34px #0009;text-align:center}
+.citem.engine .cart,.citem.core .cart{aspect-ratio:3/2;font-size:1.5rem;padding:10px;word-break:break-word}
+.citem .cart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.citem .cart img.logo{object-fit:contain;padding:10%;background:#0d0a18}
+.citem.sel .cart{outline:3px solid var(--acc);box-shadow:0 0 30px color-mix(in srgb,var(--acc) 55%,transparent),0 18px 40px #000a}
+.citem .clabel{margin-top:8px;text-align:center;font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.citem:not(.sel) .clabel{opacity:.55}
+.citem::after{content:"";position:absolute;left:0;right:0;top:100%;height:30%;margin-top:34px;pointer-events:none}
+#cinfo{text-align:center;max-width:640px;margin:8px auto 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+#cinfo h3{margin:0;font-size:1.3rem}
+#cinfo p{margin:0;color:var(--dim);font-size:.9rem}
+#cinfo .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;padding:0 26px}
+#cinfo small{color:var(--dim)}

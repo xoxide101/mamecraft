@@ -42,7 +42,14 @@
     art.style.setProperty('--h1', 'hsl(' + h + ',60%,60%)');
     art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,45%)');
     const full = g.name || g.title;
-    art.textContent = full.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+    const pic = showImages && g.img && (g.img.tile || g.img.tile2 || g.img.logo);
+    if (pic) {
+      const im = document.createElement('img');
+      im.loading = 'lazy'; im.alt = ''; im.src = pic;
+      if (!g.img.tile && !g.img.tile2) im.className = 'logo';
+      im.onerror = () => { im.remove(); art.textContent = full.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase(); };
+      art.appendChild(im);
+    } else art.textContent = full.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
     c.querySelector('b').textContent = full;
     c.querySelector('.rn').textContent = g.title;
     c.querySelector('.sub').textContent = [g.year, g.maker].filter(Boolean).join(' · ') || g.sys.name;
@@ -73,13 +80,150 @@
   let showAllNoCore = false;
   // Tile size / list view, remembered per browser: s, m, l or list.
   let view = store.get('view', 'm');
+  // Pictures can be switched off: faster to draw and lighter on the network with thousands of games.
+  let showImages = store.get('images', true);
+  function setImages(on) {
+    showImages = on; store.set('images', on);
+    const b = $('imgToggle'); if (b) { b.classList.toggle('on', on); b.textContent = on ? '🖼 Images' : '🖼 Off'; b.setAttribute('aria-pressed', on); }
+    if (lib) draw();
+  }
   function setView(v) {
     view = v; store.set('view', v);
     document.body.dataset.view = v;
-    document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    document.querySelectorAll('#views button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     if (typeof draw === 'function' && lib) draw();
   }
+  // ---- Carousel: Engines > Cores > Games, one wheel at a time (arrows, wheel, swipe, click; Enter opens, Esc goes back) ----
+  const car = { level: 0, engine: null, core: null, pos: [0, 0, 0], els: new Map(), drag: null };
+  const carQuery = () => query.toLowerCase();
+  function carItems() {
+    const q = carQuery();
+    const label = g => g.name || g.title;
+    if (q) return all().filter(g => [g.title, g.name, g.maker, g.year].some(v => (v || '').toLowerCase().includes(q))).map(g => ({ kind: 'game', id: key(g.sys.id, g), g, label: label(g) }));
+    if (car.level === 0) {
+      const n = e => lib.systems.filter(s => (s.engine === 'wasm') === (e === 'wasm')).reduce((a, s) => a + s.games.filter(g => !g.nocore).length, 0);
+      return [{ kind: 'engine', id: 'wasm', label: 'MAME 0.289', sub: 'WebAssembly engine', n: n('wasm') }, { kind: 'engine', id: 'ejs', label: 'EmulatorJS', sub: 'Console cores', n: n('ejs') }].filter(x => x.n);
+    }
+    if (car.level === 1) {
+      if (car.engine === 'wasm') {
+        const by = {};
+        lib.systems.filter(s => s.engine === 'wasm').forEach(s => s.games.forEach(g => { if (g.core) by[g.core] = (by[g.core] || 0) + 1; }));
+        return Object.keys(by).sort().map(c => ({ kind: 'core', id: c, label: c, sub: by[c] + ' games', n: by[c] }));
+      }
+      return lib.systems.filter(s => s.engine !== 'wasm' && s.games.length).map(s => ({ kind: 'core', id: s.id, label: s.name, sub: s.games.length + ' games', n: s.games.length }));
+    }
+    return all().filter(g => car.engine === 'wasm' ? g.core === car.core : g.sys.id === car.core).map(g => ({ kind: 'game', id: key(g.sys.id, g), g, label: label(g) }));
+  }
+  function carMove(d, abs) {
+    const items = carItems(); if (!items.length) return;
+    const l = car.level;
+    car.pos[l] = Math.max(0, Math.min(items.length - 1, abs !== undefined ? abs : car.pos[l] + d));
+    drawCarousel();
+  }
+  function carOpen() {
+    const items = carItems(), it = items[car.pos[car.level]]; if (!it) return;
+    if (it.kind === 'game') return play(it.g);
+    if (it.kind === 'engine') { car.engine = it.id; car.level = 1; car.pos[1] = 0; }
+    else { car.core = it.id; car.level = 2; car.pos[2] = 0; }
+    car.els.forEach(e => e.remove()); car.els.clear();
+    drawCarousel();
+  }
+  function carBack() {
+    if (carQuery()) { $('q').value = ''; query = ''; draw(); return; }
+    if (car.level === 0) return;
+    car.level--; car.els.forEach(e => e.remove()); car.els.clear();
+    drawCarousel();
+  }
+  function carEl(it) {
+    const d = document.createElement('div');
+    d.className = 'citem ' + it.kind;
+    const h = hue(it.label);
+    d.innerHTML = '<div class="cart"></div><div class="clabel"></div>';
+    const art = d.querySelector('.cart');
+    art.style.setProperty('--h1', 'hsl(' + h + ',60%,58%)'); art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,40%)');
+    const g = it.g, pic = g && showImages && g.img && (g.img.tile || g.img.tile2 || g.img.logo);
+    if (pic) {
+      const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.src = pic;
+      if (!g.img.tile && !g.img.tile2) im.className = 'logo';
+      im.onerror = () => im.remove();
+      art.appendChild(im);
+    } else {
+      const t = document.createElement('span');
+      t.textContent = it.kind === 'game' ? it.label.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() : it.label;
+      art.appendChild(t);
+    }
+    d.querySelector('.clabel').textContent = it.label;
+    return d;
+  }
+  function drawCarousel() {
+    const stage = $('cstage'), items = carItems(), l = car.level, q = carQuery();
+    const pos = Math.min(car.pos[l], Math.max(0, items.length - 1)); car.pos[l] = pos;
+    const crumbs = [['Engines', 0]];
+    if (!q && l >= 1) crumbs.push([car.engine === 'wasm' ? 'MAME 0.289' : 'EmulatorJS', 1]);
+    if (!q && l >= 2) crumbs.push([car.engine === 'wasm' ? car.core : (lib.systems.find(s => s.id === car.core)?.name || car.core), 2]);
+    if (q) crumbs.length = 0, crumbs.push(['Search: ' + query, 0]);
+    const bc = $('cbread'); bc.innerHTML = '';
+    crumbs.forEach(([t, lv], i) => {
+      const b = document.createElement('button'); b.textContent = (i ? '› ' : '') + t; b.className = i === crumbs.length - 1 ? 'on' : '';
+      b.onclick = () => { if (q) return; while (car.level > lv) carBack(); };
+      bc.appendChild(b);
+    });
+    const live = new Set();
+    for (let i = Math.max(0, pos - 6); i <= Math.min(items.length - 1, pos + 6); i++) {
+      const it = items[i], dd = i - pos, ad = Math.abs(dd);
+      live.add(it.id);
+      let el = car.els.get(it.id);
+      if (!el) { el = carEl(it); el.onclick = () => (car.pos[car.level] === items.findIndex(x => x.id === it.id) ? carOpen() : carMove(0, items.findIndex(x => x.id === it.id))); stage.appendChild(el); car.els.set(it.id, el); }
+      const s = dd === 0 ? 1 : Math.max(.55, 1 - ad * .12);
+      el.style.transform = 'translate(-50%,-50%) translateX(' + (dd * (dd === 0 ? 0 : 150 + ad * 20)) + 'px) translateZ(' + (-ad * 110) + 'px) rotateY(' + (dd === 0 ? 0 : (dd > 0 ? -1 : 1) * 48) + 'deg) scale(' + s + ')';
+      el.style.zIndex = 20 - ad; el.style.opacity = ad > 5 ? 0 : 1 - ad * .13;
+      el.classList.toggle('sel', dd === 0);
+    }
+    car.els.forEach((el, k) => { if (!live.has(k)) { el.remove(); car.els.delete(k); } });
+    const it = items[pos], info = $('cinfo');
+    if (!it) { info.innerHTML = '<p>Nothing here yet.</p>'; return; }
+    info.innerHTML = '';
+    const t = document.createElement('h3'); t.textContent = it.label;
+    const m = document.createElement('p');
+    if (it.kind === 'game') {
+      const g = it.g;
+      m.textContent = [g.title + '.zip', g.year, g.maker, g.core ? 'core: ' + g.core : g.sys.name, g.agent ? 'AI + you' : ''].filter(Boolean).join('  ·  ');
+    } else m.textContent = it.sub;
+    const b = document.createElement('button'); b.className = 'go'; b.textContent = it.kind === 'game' ? '▶ Play' : 'Open ›';
+    b.onclick = carOpen;
+    const n = document.createElement('small'); n.textContent = (pos + 1) + ' / ' + items.length;
+    info.append(t, m, b, n);
+  }
+  document.addEventListener('keydown', e => {
+    if (view !== 'car' || !$('player').hidden || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+    const k = e.key;
+    if (k === 'ArrowRight') carMove(1); else if (k === 'ArrowLeft') carMove(-1);
+    else if (k === 'PageDown') carMove(10); else if (k === 'PageUp') carMove(-10);
+    else if (k === 'Home') carMove(0, 0); else if (k === 'End') carMove(0, 1e9);
+    else if (k === 'Enter') carOpen(); else if (k === 'Escape' || k === 'Backspace') carBack();
+    else if (k.length === 1 && /[a-z0-9]/i.test(k)) { const items = carItems(), i = items.findIndex(x => x.label.toLowerCase().startsWith(k.toLowerCase())); if (i >= 0) carMove(0, i); } else return;
+    e.preventDefault();
+  });
+  (() => {
+    const st = $('cstage');
+    st.addEventListener('wheel', e => { e.preventDefault(); carMove((e.deltaY || e.deltaX) > 0 ? 1 : -1); }, { passive: false });
+    st.addEventListener('pointerdown', e => { car.drag = { x: e.clientX, moved: false }; });
+    st.addEventListener('pointermove', e => {
+      if (!car.drag) return;
+      const dx = e.clientX - car.drag.x;
+      if (Math.abs(dx) > 70) { carMove(dx < 0 ? 1 : -1); car.drag.x = e.clientX; car.drag.moved = true; }
+    });
+    const up = () => { setTimeout(() => { car.drag = null; }, 0); };
+    st.addEventListener('pointerup', up); st.addEventListener('pointerleave', up);
+    st.addEventListener('click', e => { if (car.drag && car.drag.moved) e.stopImmediatePropagation(); }, true);
+  })();
+
   function draw() {
+    if (view === 'car') {
+      ['agentSec', 'playSec', 'nocoreSec', 'recent', 'favs', 'empty'].forEach(id => { $(id).hidden = true; });
+      $('carousel').hidden = false; drawCarousel(); return;
+    }
+    $('carousel').hidden = true;
     const q = query.toLowerCase();
     let games = cur === 'all' ? all() : (lib.systems.find(s => s.id === cur)?.games || []);
     if (q) games = games.filter(g => [g.title, g.name, g.maker, g.year].some(v => (v || '').toLowerCase().includes(q)));
@@ -137,13 +281,17 @@
     if (slowCount >= 3) $('now').textContent = 'Running slowly (' + Math.round(avg) + ' fps) with ' + panes.length + ' sessions: close one or two';
   }, 3000);  function addPane(g) {
     if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
-    const p = new URLSearchParams({ s: g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data });
+    const inp = store.get('inp:' + g.title, g.kind === 'computer' ? 'keys' : 'stick');
+    const p = new URLSearchParams({ s: g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, i: inp });
     const el = document.createElement('div');
     el.className = 'pane';
-    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
+    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="inp" aria-label="Input mode" title="Keyboard (type, raw keys) or Joystick (WASD and arrows play). Switching restarts the game."></button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
     el.querySelector('.plabel').textContent = 'Player ' + (panes.length + 1) + ' · ' + g.title;
     el.querySelector('iframe').src = 'play.html?' + p;
-    const pane = { g, el, frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '' };
+    const pane = { g, el, frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
+    const inpBtn = el.querySelector('[data-a=inp]');
+    const showInp = () => { inpBtn.textContent = pane.inp === 'keys' ? '⌨ Keys' : '🕹 Stick'; inpBtn.classList.toggle('on', pane.inp === 'keys'); };
+    showInp();
     el.addEventListener('pointerdown', () => { focused = panes.indexOf(pane); panes.forEach(x => x.el.classList.toggle('focus', x === pane)); });
     // Each pane has its own controls, so every pane works on its own.
     el.querySelector('.ptools').addEventListener('click', e => {
@@ -153,6 +301,7 @@
       else if (a === 'gfx') { MameCraft.graphics(panes.indexOf(pane), pane.el.classList.contains('nogfx')); }
       else if (a === 'snd') { MameCraft.sound(panes.indexOf(pane), !pane.snd); }
       else if (a === 'bot') { MameCraft.bot(i, !pane.bot); e.target.classList.toggle('on', !!pane.bot); }
+      else if (a === 'inp') { steer(i, null); pane.inp = pane.inp === 'keys' ? 'stick' : 'keys'; store.set('inp:' + g.title, pane.inp); pane.params.set('i', pane.inp); showInp(); pane.data = null; pane.frame.src = 'play.html?' + pane.params; }
       else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
       else if (a === 'txt') el.classList.toggle('showtext');
       else if (a === 'agent') { el.classList.toggle('agent'); e.target.classList.toggle('on', el.classList.contains('agent')); renderAgent(pane, true); }
@@ -459,8 +608,10 @@
   $('menu').onclick = () => $('systems').classList.toggle('open');
   const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
   applyTheme(store.get('theme', ''));
-  document.querySelectorAll('#views button').forEach(b => { b.onclick = () => setView(b.dataset.v); });
+  document.querySelectorAll('#views button[data-v]').forEach(b => { b.onclick = () => setView(b.dataset.v); });
   setView(view);
+  $('imgToggle').onclick = () => setImages(!showImages);
+  setImages(showImages);
   $('theme').onclick = () => {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
     const t = dark ? 'light' : 'dark'; store.set('theme', t); applyTheme(t);

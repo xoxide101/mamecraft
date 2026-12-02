@@ -53,9 +53,23 @@ foreach ($cfg['systems'] as $s) {
                 }
                 // AI-capable = a memory reader exists, so an agent gets exact state and not only pixels.
                 $game['agent'] = is_file($base . '/states/' . $stem . '.lua');
+                // Not a GAME() entry in the MAME sources = a computer or console, which needs a real keyboard.
+                $game['kind'] = isset($names[$stem]) ? 'arcade' : 'computer';
                 if (isset($names[$stem])) {
                     [$game['name'], $game['year'], $game['maker'], $game['parent']] = $names[$stem] + [null, '', '', ''];
                 }
+                // Artwork in images/<kind>/<rom>.<ext>; a clone falls back to its parent's picture.
+                $img = [];
+                foreach ([$stem, $game['parent'] ?? ''] as $cand) {
+                    if ($cand === '') continue;
+                    foreach (['select' => 'tile', 'artpreview' => 'tile2', 'logo' => 'logo', 'icons' => 'icon'] as $kind => $slot) {
+                        if (isset($img[$slot])) continue;
+                        foreach (['png', 'jpg', 'ico'] as $x) {
+                            if (is_file("$base/images/$kind/$cand.$x")) { $img[$slot] = "images/$kind/$cand.$x"; break; }
+                        }
+                    }
+                }
+                if ($img) $game['img'] = $img;
             }
             $games[] = $game;
         }

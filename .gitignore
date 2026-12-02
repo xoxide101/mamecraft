@@ -7,3 +7,5 @@
 
 /library.js
 !/cores/names.json
+/images/*/*
+!/images/*/README.md

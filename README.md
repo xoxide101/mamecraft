@@ -29,3 +29,9 @@ Project code: MIT. The MAME cores are MAME 0.289 builds (GPL-2.0+ / BSD-3-Clause
 Every `api.php` scan rewrites `library.js` automatically, so a page opened from disk lists the same games. Without a server, run `node gen-library.mjs` to write it.
 
 Browsers block loading ROMs and cores from file://, so the library lists but games will not start that way. For local play run `serve.bat` (PHP, http://localhost:8080) instead.
+
+## Input modes
+Each pane has an input button: **Stick** (WASD and arrows play like a joystick, default for arcade games) or **Keys** (default for computers; everything you type goes to the machine through MAME's natural keyboard). Switching restarts the game. A connected gamepad always works: d-pad or left stick = arrows, A/B/X/Y = Ctrl/Alt/Space/Shift, Start = 1, Back = 5 (coin).
+
+## Views
+S / M / L tiles, a detailed List, and a Carousel (engines, then cores, then games; arrows, wheel, swipe, Enter, Esc) with a button to hide pictures for speed.

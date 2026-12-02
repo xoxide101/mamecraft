@@ -37,8 +37,18 @@ for (const s of cfg.systems) {
       if (s.engine === 'wasm') {
         if (map[stem] && installed[map[stem]]) game.core = map[stem]; else game.nocore = true;
         game.agent = isFile(path.join(root, 'states', stem + '.lua'));
+        game.kind = names[stem] ? 'arcade' : 'computer';
         const n = names[stem];
         if (n) { game.name = n[0]; game.year = n[1]; game.maker = n[2]; game.parent = n[3]; }
+        const img = {};
+        for (const cand of [stem, game.parent || '']) {
+          if (!cand) continue;
+          for (const [kind, slot] of [['select', 'tile'], ['artpreview', 'tile2'], ['logo', 'logo'], ['icons', 'icon']]) {
+            if (img[slot]) continue;
+            for (const x of ['png', 'jpg', 'ico']) if (isFile(path.join(root, 'images', kind, `${cand}.${x}`))) { img[slot] = `images/${kind}/${cand}.${x}`; break; }
+          }
+        }
+        if (Object.keys(img).length) game.img = img;
       }
       games.push(game);
     }

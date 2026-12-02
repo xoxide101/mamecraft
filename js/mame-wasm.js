@@ -11,8 +11,11 @@
   document.getElementById('game').appendChild(cv);
   cv.addEventListener('contextmenu', e => e.preventDefault());
   // WASD plays as the arrow keys.
+  // Input: "stick" plays like a joystick (WASD = arrows); "keys" sends every key as typed, for computers, and turns on MAME's natural keyboard.
+  const inputMode = q.get('i') === 'keys' ? 'keys' : 'stick';
   const wasd = { KeyW: ['ArrowUp', 38], KeyA: ['ArrowLeft', 37], KeyS: ['ArrowDown', 40], KeyD: ['ArrowRight', 39] };
   const remap = e => {
+    if (inputMode !== 'stick') return;
     const m = wasd[e.code];
     if (!m) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -56,6 +59,22 @@
   window.addEventListener('unhandledrejection', () => setTimeout(retry, 800));
   // Optional per-game memory script: states/<game>.lua feeds window.craftState for the exact text view.
   try { const r = await fetch('states/' + game + '.lua'); if (r.ok) lua = await r.text(); } catch (e) {}
+  if (!lua && inputMode === 'keys') { try { const r = await fetch('states/_keys.lua'); if (r.ok) lua = await r.text(); } catch (e) {} }
+  // Keys mode types through MAME's natural keyboard (the Lua helper reports craftNK when the machine accepts typing).
+  const typed = [];
+  const keyText = e => (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) ? e.key : ({ Enter: '\n', Backspace: '\b', Tab: '\t' })[e.key] || null;
+  window.addEventListener('keydown', e => {
+    if (inputMode !== 'keys' || !window.craftNK) return;
+    const t = keyText(e);
+    if (t === null) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    typed.push(t);
+  }, true);
+  window.addEventListener('keyup', e => { if (inputMode === 'keys' && window.craftNK && keyText(e) !== null) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  setInterval(() => {
+    if (!typed.length || typeof FS === 'undefined') return;
+    try { if (FS.analyzePath('/post.txt').exists) return; FS.writeFile('/post.txt', typed.splice(0).join('')); } catch (e) {}
+  }, 60);
   window.CRAFT_GAME = game;
   // Per-pane sound switch: route all audio through one gain node, so it can be muted and unmuted without restarting the game.
   (() => {
@@ -78,13 +97,35 @@
   // Each pane must keep working when another pane (or the page) holds focus: hide blur from the emulator and announce focus.
   window.addEventListener('blur', e => e.stopImmediatePropagation(), true);
   document.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
+  // Gamepad: d-pad / left stick = arrows, A/B/X/Y = Ctrl/Alt/Space/Shift (MAME's default fire buttons), Start = 1, Back = 5 (coin).
+  (() => {
+    const K = { up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39], b0: ['Control', 17, 'ControlLeft'], b1: ['Alt', 18, 'AltLeft'], b2: [' ', 32, 'Space'], b3: ['Shift', 16, 'ShiftLeft'], start: ['1', 49, 'Digit1'], coin: ['5', 53, 'Digit5'] };
+    const down = {};
+    const send = (n, on) => {
+      if (!!down[n] === on) return;
+      down[n] = on;
+      const k = K[n];
+      cv.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: k[0], code: k[2] || k[0], keyCode: k[1], which: k[1], bubbles: true, cancelable: true }));
+    };
+    const tick = () => {
+      const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(x => x && x.connected);
+      if (g) {
+        const b = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = i => g.axes[i] || 0;
+        send('up', b(12) || ax(1) < -0.5); send('down', b(13) || ax(1) > 0.5); send('left', b(14) || ax(0) < -0.5); send('right', b(15) || ax(0) > 0.5);
+        send('b0', b(0)); send('b1', b(1)); send('b2', b(2)); send('b3', b(3)); send('start', b(9)); send('coin', b(8));
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })();
   window.Module = {
     canvas: cv,
-    arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(lua ? ['-autoboot_script', '/state.lua'] : []),
+    arguments: [game, '-rompath', '/roms', '-video', 'accel', '-window', '-skip_gameinfo'].concat(inputMode === 'keys' ? ['-natural'] : []).concat(lua ? ['-autoboot_script', '/state.lua'] : []),
     locateFile: p => 'cores/' + core + '/' + p,
     preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); if (lua) FS.writeFile('/state.lua', lua); }],
     postRun: [() => { post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
+      if (t.startsWith('CRAFTNK')) { window.craftNK = t.trim().endsWith('1'); return; }
       if (t.startsWith('CRAFT ')) { try { window.craftState = JSON.parse(t.slice(6)); } catch (e) {} return; }
       console.log(t);
     },

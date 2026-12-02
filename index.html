@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/mame.css?v=59">
+<link rel="stylesheet" href="css/mame.css?v=63">
 </head><body>
 <header class="top">
   <button id="menu" aria-label="Systems">☰</button>
@@ -19,7 +19,8 @@
   <main>
     <section id="recent" hidden><h2>Continue</h2><div class="row" id="recentRow"></div></section>
     <section id="favs" hidden><h2>Favourites</h2><div class="row" id="favRow"></div></section>
-    <div class="headrow"><h2 id="title">All games</h2><div id="views" role="group" aria-label="Tile size"><button data-v="s" title="Small tiles" aria-label="Small tiles">S</button><button data-v="m" title="Medium tiles" aria-label="Medium tiles">M</button><button data-v="l" title="Large tiles" aria-label="Large tiles">L</button><button data-v="list" title="List with details" aria-label="List with details">☰ List</button></div></div>
+    <div class="headrow"><h2 id="title">All games</h2><div id="views" role="group" aria-label="Tile size"><button data-v="s" title="Small tiles" aria-label="Small tiles">S</button><button data-v="m" title="Medium tiles" aria-label="Medium tiles">M</button><button data-v="l" title="Large tiles" aria-label="Large tiles">L</button><button data-v="list" title="List with details" aria-label="List with details">☰ List</button><button data-v="car" title="Carousel: engines, cores, games" aria-label="Carousel">◎ Carousel</button><button id="imgToggle" title="Show or hide game pictures (faster without)" aria-label="Show or hide pictures" aria-pressed="true">🖼 Images</button></div></div>
+    <section id="carousel" hidden><div id="cbread"></div><div id="cstage" tabindex="0" aria-label="Carousel: arrow keys move, Enter opens, Escape goes back"></div><div id="cinfo"></div></section>
     <section id="agentSec" hidden><h2>AI + you <small>exact game state for agents</small></h2><div id="grid" class="grid"></div></section>
     <section id="playSec" hidden><h2>Play only <small>no agent view yet, just you</small></h2><div id="grid2" class="grid"></div></section>
     <section id="nocoreSec" hidden><h2>Needs a core <small>ROM found, no installed core lists it</small></h2><div id="grid3" class="grid"></div></section>
@@ -37,8 +38,8 @@
   </div>
   <div id="stage"><div id="frameWrap"></div></div>
 </div>
-<script src="library.js?v=59" onerror="this.remove()"></script>
-<script src="js/bot.pacman.js?v=59"></script>
-<script src="js/app.js?v=59"></script>
-<script src="js/trials.js?v=59"></script>
+<script src="library.js?v=63" onerror="this.remove()"></script>
+<script src="js/bot.pacman.js?v=63"></script>
+<script src="js/app.js?v=63"></script>
+<script src="js/trials.js?v=63"></script>
 </body></html>
