@@ -96,14 +96,28 @@
     }
   } catch (e) { console.warn('CHD load failed: ' + e); }
   const wanted = new Set();
+  // Files MAME says it cannot find (and no zip we have supplies): shown on screen as <needs ...> instead of a blank game.
+  const missing = new Map();
+  const showNeeds = () => {
+    if (!missing.size || document.getElementById('needs')) return;
+    const list = [...missing.values()];
+    const d = document.createElement('div');
+    d.id = 'needs';
+    d.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000c;color:#ff6b6b;font:700 22px ui-monospace,Consolas,monospace;text-align:center;padding:20px;z-index:9';
+    const h = document.createElement('div'); h.textContent = '<needs ' + list.map(m => m.file).join(', ') + '>'; d.appendChild(h);
+    const s = document.createElement('div'); s.style.cssText = 'font:400 13px system-ui,sans-serif;color:#ccc;max-width:560px';
+    s.textContent = list.some(m => /\.chd$/i.test(m.file)) ? 'Disk images go in roms/' + sys + '/chd/' + game + '/. Other files come from the BIOS / device zips in roms/' + sys + '/_devices/.' : 'Add the zip that contains these files (BIOS or device set) to roms/' + sys + '/_devices/.';
+    d.appendChild(s); document.body.appendChild(d);
+    post('error', { msg: 'Needs ' + list.map(m => m.file).join(', ') });
+  };
   let retried = false;
   const retry = async () => {
-    if (retried || attempt >= 4) return;
+    if (retried || attempt >= 4) { showNeeds(); return; }
     retried = true;
     const have = new Set(extraNames.concat([game]));
     const add = [];
     for (const n of wanted) { if (!have.has(n) && await fetchZip(n)) add.push(n); }
-    if (!add.length) return;
+    if (!add.length) { showNeeds(); return; }
     q.set('x', extraNames.concat(add).join(',')); q.set('n', attempt + 1);
     location.replace(location.pathname + '?' + q.toString());
   };
@@ -191,6 +205,8 @@
     printErr: t => {
       const m = /NOT FOUND \(tried in ([^)]+)\)/.exec(t);
       if (m) m[1].split(/\s+/).forEach(n => n && wanted.add(n));
+      const f = /^(\S+) NOT FOUND/.exec(t);
+      if (f && m && !/NO GOOD DUMP|NO DUMP/i.test(t)) missing.set(f[1], { file: f[1], sets: m[1].split(/\s+/) });
       console.warn(t);
     },
     onAbort: m => { setTimeout(retry, 800); post('error', { msg: 'MAME stopped: ' + m }); }
