@@ -22,3 +22,4 @@ emu.register_frame_done(function()
   local text = take("/post.txt")
   if text and #text > 0 and nk.can_post then nk:post(text) end
 end)
+

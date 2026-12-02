@@ -198,3 +198,20 @@ body[data-view=list] .grid .card:hover{transform:none}
 .legend{position:absolute;left:8px;right:8px;bottom:26px;z-index:4;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;pointer-events:none;padding:5px 8px;border-radius:10px;background:#000b;color:#ddd;font:600 .74rem ui-monospace,Consolas,monospace}
 .legend[hidden]{display:none}
 .legend b{color:var(--acc);margin-right:2px}
+
+/* ---- Touch controls ---- */
+.touch{position:absolute;inset:0;z-index:5;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.touch[hidden]{display:none}
+.touch>*{pointer-events:auto;touch-action:none}
+.t-top{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.t-chip{padding:10px 18px;border-radius:20px;background:#000a;color:#fff;border:1px solid #fff4;font:700 .85rem system-ui,sans-serif}
+.t-chip.down,.t-btn.down{background:var(--acc);color:#fff}
+.t-stick{position:absolute;left:22px;bottom:46px;width:150px;height:150px;border-radius:50%;background:radial-gradient(#ffffff18,#0007);border:2px solid #fff4}
+.t-knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#fffd;box-shadow:0 4px 14px #0008;pointer-events:none}
+.t-btns{position:absolute;right:22px;bottom:46px;width:170px;height:150px}
+.t-btn{position:absolute;width:68px;height:68px;border-radius:50%;background:#000a;border:2px solid #fff6;color:#fff;font:800 1.2rem system-ui,sans-serif;display:grid;place-items:center}
+.t-btns .t-btn:nth-child(1){right:4px;bottom:8px}
+.t-btns .t-btn:nth-child(2){right:78px;bottom:48px}
+.t-btns .t-btn:nth-child(3){right:4px;bottom:82px}
+.t-btns .t-btn:nth-child(4){right:90px;bottom:100px;width:56px;height:56px}
+.t-btns[data-n="1"] .t-btn:nth-child(1){right:40px;bottom:40px;width:86px;height:86px}

@@ -295,7 +295,7 @@
     };
     h('Controls: ' + (p.g.name || p.g.title), 'h3');
     h('MameCraft buttons');
-    table(['Button', 'Sends', 'Does'], [['Coin', 'key 5', 'Coin 1 (player 1)'], ['Start', 'key 1', 'Start 1 (player 1)'], ['WASD switch', 'W A S D = arrow keys', 'on by default for arcade games'], ['Arrows switch', 'real arrow keys', 'on by default; off blocks them'], ['Pad switch', 'gamepad / joystick', 'pad axes are read from their resting position'], ['Mouse switch', 'mouse movement and buttons', 'paddle, light gun, cursor'], ['Trackball switch', 'click the game to capture the mouse', 'Esc releases it; mouse motion becomes ball motion'], ['Spinner switch', 'mouse wheel, [ and ] keys, pad right stick', 'turns a spinner, dial or paddle'], ['Keys switch', 'every key as typed', 'default for computers; turns WASD off'], ['Fire buttons', 'Ctrl / Alt / Space / Shift', 'buttons 1-4']]);
+    table(['Button', 'Sends', 'Does'], [['Coin', 'key 5', 'Coin 1 (player 1)'], ['Start', 'key 1', 'Start 1 (player 1)'], ['WASD switch', 'W A S D = arrow keys', 'on by default for arcade games'], ['Arrows switch', 'real arrow keys', 'on by default; off blocks them'], ['Pad switch', 'gamepad / joystick', 'pad axes are read from their resting position'], ['Mouse switch', 'mouse movement and buttons', 'paddle, light gun, cursor'], ['Trackball switch', 'click the game to capture the mouse', 'Esc releases it; mouse motion becomes ball motion'], ['Spinner switch', 'mouse wheel, [ and ] keys, pad right stick', 'turns a spinner, dial or paddle'], ['Keys switch', 'every key as typed', 'default for computers; turns WASD off'], ['Fire buttons', 'Ctrl / Alt / Space / Shift', 'buttons 1-4'], ['Esc', 'pause / resume', 'never quits the game']]);
     h('Gamepad (first connected pad)');
     table(['Pad', 'Sends'], [['D-pad / left stick', 'arrow keys'], ['A / B / X / Y', 'Ctrl / Alt / Space / Shift'], ['Start', 'key 1 (Start 1)'], ['Back / Select', 'key 5 (Coin 1)']]);
     const list = p.inputs;
@@ -337,6 +337,57 @@
     items.forEach(([k, v]) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = k; s.append(b, ' ' + v); box.appendChild(s); });
     box.hidden = false;
   }
+  // Touch controls: a floating joystick (left), the fire buttons the game actually uses (right) and small Coin / Start chips.
+  // Shown by default on touch screens; the Touch button forces them on or off. They send the same keys as the keyboard.
+  const touchOn = () => { const v = store.get('touch', null); return v === null ? matchMedia('(pointer: coarse)').matches : !!v; };
+  function renderTouch(p) {
+    const box = p.touch; if (!box) return;
+    if (!touchOn()) { box.hidden = true; box.innerHTML = ''; return; }
+    const i = () => panes.indexOf(p);
+    const list = p.inputs || [];
+    const nb = list.length ? Math.min(4, list.reduce((m, r) => { const x = /^P1 Button (\d)/.exec(r.n); return x ? Math.max(m, +x[1]) : m; }, 0)) : 2;
+    const hasStart = !list.length || list.some(r => /start/i.test(r.n));
+    const sig = nb + '|' + hasStart;
+    if (box.dataset.sig === sig && !box.hidden) return;
+    box.dataset.sig = sig; box.hidden = false; box.innerHTML = '';
+    const el = (cls, txt) => { const d = document.createElement('div'); d.className = cls; if (txt) d.textContent = txt; return d; };
+    // Coin / Start chips
+    const top = el('t-top');
+    const chip = (label, name) => { const b = el('t-chip', label); b.onpointerdown = e => { e.preventDefault(); press(i(), name, 220); b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 200); }; return b; };
+    top.appendChild(chip('Coin', 'coin'));
+    if (hasStart) top.appendChild(chip('Start', 'start'));
+    box.appendChild(top);
+    // Joystick
+    const base = el('t-stick'), knob = el('t-knob');
+    base.appendChild(knob); box.appendChild(base);
+    let active = null;
+    const move = e => {
+      const r = base.getBoundingClientRect(), R = r.width / 2;
+      let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+      const m = Math.hypot(dx, dy) || 1, k = Math.min(1, R * 0.7 / m);
+      knob.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
+      const t = R * 0.28, dirs = [];
+      if (dy < -t) dirs.push('up'); else if (dy > t) dirs.push('down');
+      if (dx < -t) dirs.push('left'); else if (dx > t) dirs.push('right');
+      steer(i(), dirs);
+    };
+    base.onpointerdown = e => { e.preventDefault(); active = e.pointerId; base.setPointerCapture(e.pointerId); move(e); };
+    base.onpointermove = e => { if (e.pointerId === active) move(e); };
+    const end = e => { if (e.pointerId !== active) return; active = null; knob.style.transform = ''; steer(i(), null); };
+    base.onpointerup = end; base.onpointercancel = end;
+    // Fire buttons, only as many as the game uses
+    if (nb > 0) {
+      const pad = el('t-btns'); pad.dataset.n = nb;
+      ['fire1', 'fire2', 'fire3', 'fire4'].slice(0, nb).forEach((name, n) => {
+        const b = el('t-btn', 'ABXY'[n]);
+        b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); sendKey(i(), name, true); };
+        const up = () => { b.classList.remove('down'); sendKey(i(), name, false); };
+        b.onpointerup = up; b.onpointercancel = up;
+        pad.appendChild(b);
+      });
+      box.appendChild(pad);
+    }
+  }
   function addPane(g) {
     if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
     // Input sources, each its own switch. Arcade: WASD + arrows + pad + mouse. Computers: typing + arrows + pad + mouse.
@@ -346,10 +397,10 @@
     const p = new URLSearchParams({ s: g.sys.dir || g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, m: inpList(inp) });
     const el = document.createElement('div');
     el.className = 'pane';
-    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><span class="inps" role="group" aria-label="Input sources"><button data-i="wasd" title="WASD plays as the arrow keys">WASD</button><button data-i="arrows" title="Arrow keys">↑↓←→</button><button data-i="pad" title="Gamepad / joystick">🎮</button><button data-i="mouse" title="Mouse: paddle, light gun, cursor">🖱</button><button data-i="ball" title="Trackball: click the game to capture the mouse (Esc releases it)">🎱</button><button data-i="spin" title="Spinner / dial / paddle: mouse wheel, [ and ] keys, or a pad right stick">🌀</button><button data-i="keys" title="Keyboard: everything you type goes to the machine (computers)">⌨</button></span><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="leg" aria-label="Show or hide the key legend" title="Key legend on the game">Keys</button><button data-a="ctl" aria-label="Show the controls and key bindings" title="Controls: the keys and joystick buttons this game uses">Controls</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><div class="ctl" hidden></div><div class="legend" hidden></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
+    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><span class="inps" role="group" aria-label="Input sources"><button data-i="wasd" title="WASD plays as the arrow keys">WASD</button><button data-i="arrows" title="Arrow keys">↑↓←→</button><button data-i="pad" title="Gamepad / joystick">🎮</button><button data-i="mouse" title="Mouse: paddle, light gun, cursor">🖱</button><button data-i="ball" title="Trackball: click the game to capture the mouse (Esc releases it)">🎱</button><button data-i="spin" title="Spinner / dial / paddle: mouse wheel, [ and ] keys, or a pad right stick">🌀</button><button data-i="keys" title="Keyboard: everything you type goes to the machine (computers)">⌨</button></span><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="touch" aria-label="Show or hide touch controls" title="On-screen touch joystick and buttons">Touch</button><button data-a="leg" aria-label="Show or hide the key legend" title="Key legend on the game">Keys</button><button data-a="ctl" aria-label="Show the controls and key bindings" title="Controls: the keys and joystick buttons this game uses">Controls</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><div class="ctl" hidden></div><div class="legend" hidden></div><div class="touch" hidden></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
     el.querySelector('.plabel').textContent = 'Player ' + (panes.length + 1) + ' · ' + g.title;
     el.querySelector('iframe').src = 'play.html?' + p;
-    const pane = { g, el, ctl: el.querySelector('.ctl'), leg: el.querySelector('.legend'), frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
+    const pane = { g, el, ctl: el.querySelector('.ctl'), leg: el.querySelector('.legend'), touch: el.querySelector('.touch'), frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
     const showInp = () => el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', !!pane.inp[b.dataset.i]));
     showInp();
     el.addEventListener('pointerdown', () => { focused = panes.indexOf(pane); panes.forEach(x => x.el.classList.toggle('focus', x === pane)); });
@@ -375,6 +426,7 @@
       else if (a === 'snd') { MameCraft.sound(panes.indexOf(pane), !pane.snd); }
       else if (a === 'bot') { MameCraft.bot(i, !pane.bot); e.target.classList.toggle('on', !!pane.bot); }
       else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
+      else if (a === 'touch') { store.set('touch', !touchOn()); panes.forEach(x => { if (x.touch) x.touch.dataset.sig = ''; renderTouch(x); }); e.target.classList.toggle('on', touchOn()); }
       else if (a === 'leg') { store.set('legend', store.get('legend', true) === false); panes.forEach(renderLegend); e.target.classList.toggle('on', store.get('legend', true) !== false); }
       else if (a === 'ctl') { const open = !pane.ctl.hidden; pane.ctl.hidden = open; e.target.classList.toggle('on', !open); if (!open) renderControls(pane); }
       else if (a === 'txt') el.classList.toggle('showtext');
@@ -390,7 +442,7 @@
   const KEYS = {
     coin: ['5', 'Digit5', 53], start: ['1', 'Digit1', 49], coin2: ['6', 'Digit6', 54], start2: ['2', 'Digit2', 50],
     up: ['ArrowUp', 'ArrowUp', 38], down: ['ArrowDown', 'ArrowDown', 40], left: ['ArrowLeft', 'ArrowLeft', 37], right: ['ArrowRight', 'ArrowRight', 39],
-    fire1: ['Control', 'ControlLeft', 17], fire2: ['Alt', 'AltLeft', 18], fire3: [' ', 'Space', 32]
+    fire1: ['Control', 'ControlLeft', 17], fire2: ['Alt', 'AltLeft', 18], fire3: [' ', 'Space', 32], fire4: ['Shift', 'ShiftLeft', 16]
   };
   function sendKey(i, name, down) {
     const w = panes[i]?.frame.contentWindow, k = KEYS[name];
@@ -697,7 +749,7 @@
   window.addEventListener('message', e => {
     if (e.data?.craft !== 'mame') return;
     const pane = panes.find(p => p.frame.contentWindow === e.source);
-    if (e.data.type === 'inputs' && pane) { pane.inputs = e.data.list || []; if (!pane.ctl.hidden) renderControls(pane); renderLegend(pane); return; }
+    if (e.data.type === 'inputs' && pane) { pane.inputs = e.data.list || []; if (!pane.ctl.hidden) renderControls(pane); renderLegend(pane); renderTouch(pane); return; }
     if (e.data.type === 'data' && pane) { pane.data = e.data.data || null; pane.fps = e.data.fps; trackEvents(pane); botStep(pane); return; }
     if (e.data.type === 'text' && pane) {
       pane.text = e.data.text; pane.data = e.data.data || null; pane.fps = e.data.fps;

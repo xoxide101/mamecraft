@@ -33,6 +33,27 @@
   };
   window.addEventListener('keydown', remap, true);
   window.addEventListener('keyup', remap, true);
+  // Escape pauses and resumes the game. In MAME it would quit the emulator and leave a dead picture, so it never reaches the game.
+  let paused = false;
+  const pauseTag = document.createElement('div');
+  pauseTag.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;padding:8px 18px;border-radius:20px;background:#000c;color:#ffd24a;font:700 16px system-ui,sans-serif;z-index:8;pointer-events:none';
+  pauseTag.id = 'pausetag';
+  pauseTag.textContent = '⏸ Paused: press Esc to resume';
+  document.body.appendChild(pauseTag);
+  window.craftPause = on => {
+    paused = on === undefined ? !paused : !!on;
+    // Pause the browser's main loop (MAME's own Lua pause cannot resume itself, since its hooks stop while paused).
+    try { if (paused) Module.pauseMainLoop(); else Module.resumeMainLoop(); } catch (e) {}
+    pauseTag.style.display = paused ? 'block' : 'none';
+    if (paused && window.craftReleaseAll) window.craftReleaseAll();
+  };
+  const escGate = e => {
+    if (e.key !== 'Escape' || !e.isTrusted) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === 'keydown' && !e.repeat) window.craftPause();
+  };
+  window.addEventListener('keydown', escGate, true);
+  window.addEventListener('keyup', escGate, true);
   // Real arrow keys can be switched off; the page's own key events (bot, pad, WASD) are not real and always pass.
   const arrowKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   const gateArrows = e => { if (e.isTrusted && arrowKeys.has(e.key) && !inp.arrows && !inp.keys) { e.stopImmediatePropagation(); e.preventDefault(); } };
