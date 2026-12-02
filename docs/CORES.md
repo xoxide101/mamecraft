@@ -55,8 +55,10 @@ A game is assigned to the first core that lists it. Left out on purpose: 3D-era 
 | `handhelds` | 1045 | 35 MB | 7.5 MB | `mame-0.289-handhelds-wasm.zip` |
 | `pinball` | 1687 | 41 MB | 8.0 MB | `mame-0.289-pinball-wasm.zip` |
 | `slots` | 1139 | 38 MB | 7.0 MB | `mame-0.289-slots-wasm.zip` |
+| `heavy` | 202 | 43 MB | 8.0 MB | `mame-0.289-heavy-wasm.zip` |
+| `more` | 1338 | 71 MB | 13.3 MB | `mame-0.289-more-wasm.zip` |
 
-Total: 49 cores, 31974 game entries.
+Total: 51 cores, 33514 game entries.
 
 ## Using a core
 
