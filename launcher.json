@@ -1,0 +1,10 @@
+{
+ "name": "MameCraft",
+ "icon": "🕹",
+ "about": "Touch-first emulator front end with mini system cores",
+ "details": "A phone, tablet and foldable friendly game library that loads one small system core per game (NES, SNES, Genesis, GBA, arcade and more).",
+ "group": "Play and stories",
+ "order": 25,
+ "entry": "index.html",
+ "status": "alpha"
+}

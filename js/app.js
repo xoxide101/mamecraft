@@ -1,0 +1,461 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem('mamecraft.' + k)) ?? d; } catch (e) { return d; } },
+    set: (k, v) => localStorage.setItem('mamecraft.' + k, JSON.stringify(v))
+  };
+  let lib = null, cur = 'all', query = '';
+  let favs = store.get('favs', []), recent = store.get('recent', []);
+  const key = (s, g) => s + '/' + g.file;
+  const hue = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+
+  async function load() {
+    try { lib = await (await fetch('api.php', { cache: 'no-store' })).json(); }
+    catch (e) { lib = { data: '', systems: [] }; }
+    lib.systems.forEach(s => s.games.forEach(g => { g.sys = s; }));
+    drawNav(); draw();
+  }
+
+  function all() { return lib.systems.flatMap(s => s.games); }
+  function find(k) { return all().find(g => key(g.sys.id, g) === k); }
+
+  function drawNav() {
+    const nav = $('systems'); nav.innerHTML = '';
+    const add = (id, name, n) => {
+      const b = document.createElement('button');
+      b.className = id === cur ? 'on' : '';
+      b.innerHTML = '<span></span><small>' + n + '</small>';
+      b.firstChild.textContent = name;
+      b.onclick = () => { cur = id; nav.classList.remove('open'); drawNav(); draw(); };
+      nav.appendChild(b);
+    };
+    add('all', 'All games', all().length);
+    lib.systems.filter(s => s.games.length).forEach(s => add(s.id, s.name, s.games.length));
+  }
+
+  function card(g) {
+    const c = document.createElement('div');
+    c.className = 'card';
+    const k = key(g.sys.id, g), h = hue(g.title);
+    c.innerHTML = '<div class="art"></div><div class="meta"><b></b><span></span></div><button class="star" aria-label="Favourite"></button>';
+    const art = c.querySelector('.art');
+    art.style.setProperty('--h1', 'hsl(' + h + ',60%,60%)');
+    art.style.setProperty('--h2', 'hsl(' + ((h + 50) % 360) + ',60%,45%)');
+    art.textContent = g.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+    c.querySelector('b').textContent = g.title;
+    c.querySelector('span').textContent = g.sys.name;
+    const st = c.querySelector('.star');
+    st.textContent = favs.includes(k) ? '★' : '☆';
+    st.classList.toggle('on', favs.includes(k));
+    st.onclick = e => {
+      e.stopPropagation();
+      favs = favs.includes(k) ? favs.filter(x => x !== k) : [k, ...favs];
+      store.set('favs', favs); draw();
+    };
+    c.onclick = () => play(g);
+    // So an agent (or a screen reader) can find and press a tile: a labelled button that also works from the keyboard.
+    c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-label', 'Play ' + g.title + ', ' + g.sys.name);
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(g); } };
+    st.setAttribute('aria-label', 'Favourite ' + g.title);
+    return c;
+  }
+
+  function fill(el, games) { el.innerHTML = ''; games.forEach(g => el.appendChild(card(g))); }
+
+  function draw() {
+    const q = query.toLowerCase();
+    let games = cur === 'all' ? all() : (lib.systems.find(s => s.id === cur)?.games || []);
+    if (q) games = games.filter(g => g.title.toLowerCase().includes(q));
+    $('title').textContent = (cur === 'all' ? 'All games' : lib.systems.find(s => s.id === cur).name) + (q ? ' — "' + query + '"' : '');
+    fill($('grid'), games);
+    $('empty').hidden = games.length > 0;
+    const r = recent.map(find).filter(Boolean), f = favs.map(find).filter(Boolean);
+    $('recent').hidden = !r.length || !!q; fill($('recentRow'), r);
+    $('favs').hidden = !f.length || !!q; fill($('favRow'), f);
+  }
+
+  function play(g) {
+    const k = key(g.sys.id, g);
+    recent = [k, ...recent.filter(x => x !== k)].slice(0, 12); store.set('recent', recent);
+    $('frameWrap').innerHTML = '';
+    panes.length = 0;
+    addPane(g);
+    $('player').hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (screen.orientation?.lock && /Android|Mobi/i.test(navigator.userAgent)) screen.orientation.lock('landscape').catch(() => {});
+  }
+
+  // Each pane is its own game instance with its own screen, text view and controller, so two players (or agents) can compete side by side.
+  const panes = [];
+  let focused = 0;
+  // Session cap: every pane is a whole emulator, so the total is limited (default 4, never more than 6) to keep the machine and the frame rates healthy.
+  const maxSessions = () => Math.max(1, Math.min(6, store.get('maxSessions', 4)));
+  function setMax(n) { store.set('maxSessions', Math.max(1, Math.min(6, Math.round(n) || 4))); const b = $('cap'); if (b) b.textContent = 'Max ' + maxSessions(); }
+  // Watchdog: with several sessions open, if the display rate stays low, say so instead of letting the machine run away.
+  let slowCount = 0;
+  setInterval(() => {
+    if (panes.length < 3) { slowCount = 0; return; }
+    const f = panes.map(p => p.fps).filter(x => x !== undefined);
+    if (!f.length) return;
+    const avg = f.reduce((a, b) => a + b, 0) / f.length;
+    slowCount = avg < 20 ? slowCount + 1 : 0;
+    if (slowCount >= 3) $('now').textContent = 'Running slowly (' + Math.round(avg) + ' fps) with ' + panes.length + ' sessions: close one or two';
+  }, 3000);  function addPane(g) {
+    if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
+    const p = new URLSearchParams({ s: g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data });
+    const el = document.createElement('div');
+    el.className = 'pane';
+    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
+    el.querySelector('.plabel').textContent = 'Player ' + (panes.length + 1) + ' · ' + g.title;
+    el.querySelector('iframe').src = 'play.html?' + p;
+    const pane = { g, el, frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '' };
+    el.addEventListener('pointerdown', () => { focused = panes.indexOf(pane); panes.forEach(x => x.el.classList.toggle('focus', x === pane)); });
+    // Each pane has its own controls, so every pane works on its own.
+    el.querySelector('.ptools').addEventListener('click', e => {
+      const a = e.target.dataset?.a, i = panes.indexOf(pane);
+      if (a === 'coin' || a === 'start') MameCraft.pressWhenReady(i, a, 900);
+      else if (a === 'tv-' || a === 'tv+') { MameCraft.textScale(panes.indexOf(pane), (pane.fs || store.get('fs', 10)) + (a === 'tv+' ? 1 : -1)); }
+      else if (a === 'gfx') { MameCraft.graphics(panes.indexOf(pane), pane.el.classList.contains('nogfx')); }
+      else if (a === 'snd') { MameCraft.sound(panes.indexOf(pane), !pane.snd); }
+      else if (a === 'bot') { MameCraft.bot(i, !pane.bot); e.target.classList.toggle('on', !!pane.bot); }
+      else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
+      else if (a === 'txt') el.classList.toggle('showtext');
+      else if (a === 'agent') { el.classList.toggle('agent'); e.target.classList.toggle('on', el.classList.contains('agent')); renderAgent(pane, true); }
+    });
+    panes.push(pane);
+    if (store.get('fs', 0)) { pane.fs = store.get('fs', 10); pane.tv.style.fontSize = pane.fs + 'px'; }
+    $('frameWrap').appendChild(el);
+    $('now').textContent = panes.length > 1 ? panes.length + ' players' : g.title + ' · ' + g.sys.name;
+    el.dispatchEvent(new Event('pointerdown'));
+  }
+
+  const KEYS = {
+    coin: ['5', 'Digit5', 53], start: ['1', 'Digit1', 49], coin2: ['6', 'Digit6', 54], start2: ['2', 'Digit2', 50],
+    up: ['ArrowUp', 'ArrowUp', 38], down: ['ArrowDown', 'ArrowDown', 40], left: ['ArrowLeft', 'ArrowLeft', 37], right: ['ArrowRight', 'ArrowRight', 39],
+    fire1: ['Control', 'ControlLeft', 17], fire2: ['Alt', 'AltLeft', 18], fire3: [' ', 'Space', 32]
+  };
+  function sendKey(i, name, down) {
+    const w = panes[i]?.frame.contentWindow, k = KEYS[name];
+    if (!w || !k) return false;
+    const ev = new w.KeyboardEvent(down ? 'keydown' : 'keyup', { key: k[0], code: k[1], keyCode: k[2], which: k[2], bubbles: true, cancelable: true });
+    const c = w.document.getElementById('canvas');
+    (c || w).dispatchEvent(ev);
+    return true;
+  }
+  function press(i, name, ms = 350) {
+    if (!sendKey(i, name, true)) return false;
+    setTimeout(() => sendKey(i, name, false), ms);
+    return true;
+  }
+  // A bot holds one or two directions at once (the way it is going plus the next turn), like rolling a joystick.
+  // New keys go down before old ones come up, so there is never a gap with nothing held.
+  function steer(i, dirs) {
+    const p = panes[i];
+    if (!p) return;
+    const want = !dirs ? [] : Array.isArray(dirs) ? dirs : [dirs], held = p.held || [];
+    if (want.length === held.length && want.every((d, n) => d === held[n])) return;
+    want.forEach(d => { if (!held.includes(d)) sendKey(i, d, true); });
+    held.forEach(d => { if (!want.includes(d)) sendKey(i, d, false); });
+    p.held = want;
+  }
+  // The bot decides the moment a fresh reading arrives (every reading from the game), and also on a slow timer as a backup.
+  function botStep(p) {
+    if (!p || !p.bot || !p.data) return;
+    const fn = window.CRAFT_BOTS?.[p.data.game];
+    if (fn) steer(panes.indexOf(p), fn(Object.assign({}, p.data, { goal: p.goal, lastDir: p.held && p.held[0], mem: p.mem || (p.mem = {}) })));
+  }
+  setInterval(() => panes.forEach(botStep), 120);
+  function label(p, i) {
+    const d = p.data;
+    p.el.querySelector('.plabel').textContent = 'Player ' + (i + 1) + (p.bot ? ' (bot)' : '') + ' · ' + p.g.title + (d ? ' · score ' + d.score + ' · lives ' + d.lives : '') +
+      (p.fps !== undefined ? ' · ' + p.fps + ' fps display' : '') + (p.emu !== undefined ? ' · game ' + p.emu + '/60' : '');
+  }
+  // For agents: window.MameCraft.state() lists every pane with its text view and structured data; press(i,'left',200) taps a key,
+  // steer(i,'left') holds one, bot(i,true) lets the built-in player drive.
+  // Event stream for agents: only things that matter get reported (dot eaten, power pellet, ghosts turn blue, a collision of centres, life lost,
+  // game over), each with a sequence number. The coarse block map (one character per tile) only changes revision when one of these happens.
+  // Debug panel: exactly what the agent reads (plain text, coarse block map, event log). Redrawn about 4 times a second, and only while open.
+  function renderAgent(p, force) {
+    if (!p.el.classList.contains('agent')) return;
+    const now = performance.now();
+    if (!force && p.avT && now - p.avT < 250) return;
+    p.avT = now;
+    const d = p.data, lines = (p.text || '').split('\n');
+    let plain = lines.join('\n');
+    if (d && d.mapFrom !== undefined) {
+      const off = lines[0] && /^(EXACT|PIXELS)/.test(lines[0]) ? 1 : 0;
+      plain = lines.slice(0, 3 + off).concat(['   [... fine map: ' + (d.mapTo - d.mapFrom - 3) + ' rows of 3x3 characters per tile, left out here; see the Text view ...]'], lines.slice(d.mapTo + off)).join('\n');
+    }
+    const blocks = MameCraft.blocks(panes.indexOf(p));
+    const ev = (p.events || []).slice(-14).map(e => {
+      const { seq, t, type, ...rest } = e;
+      return '#' + seq + ' ' + type + ' ' + Object.entries(rest).filter(([k, v]) => v !== undefined && !/^(data|at)$/.test(k)).map(([k, v]) => k + '=' + (Array.isArray(v) ? '(' + v.join(',') + ')' : v)).join(' ');
+    });
+    // For the human only (not part of the agent's feed): who each character is and how it is behaving toward the others.
+    let who = '';
+    if (d && d.pac && d.pac[0] >= 0 && d.pac[0] < 28 && d.pac[1] >= 0 && d.pac[1] < 31) {
+      p.lastDist = p.lastDist || {};
+      const inHouse = g => g.tx >= 11 && g.tx <= 16 && g.ty >= 13 && g.ty <= 15, atDoor = g => (g.tx === 13 || g.tx === 14) && g.ty <= 12 && g.ty >= 11;
+      who = d.ghosts.map(g => {
+        const dist = Math.abs(g.tx - d.pac[0]) + Math.abs(g.ty - d.pac[1]), last = p.lastDist[g.name];
+        const trend = last === undefined || last === dist ? 'steady' : dist < last ? 'closing in' : 'backing off';
+        p.lastDist[g.name] = dist;
+        const parked = g.tx < 0 || g.tx > 27 || g.ty < 0 || g.ty > 30;
+        const state = parked ? 'off-screen' : g.scared ? 'frightened (can be eaten)' : inHouse(g) ? 'in the ghost house' : atDoor(g) ? 'leaving the house' : 'hunting';
+        return (g.name + ':').padEnd(8) + state + (parked ? '' : ', heading ' + g.heading + ', ' + dist + ' tiles from Pac-Man, ' + trend);
+      });
+      const h = (p.held || []).join('+');
+      const tgt = p.mem && p.mem.target ? ' target (' + p.mem.target.join(',') + ')' : '';
+      const goal = p.goal ? ', goal ' + p.goal.type + (p.goal.type === 'tile' ? ' (' + p.goal.x + ',' + p.goal.y + ')' : '') : '';
+      who.unshift('PacMan: ' + (p.bot ? 'driven by the bot' : 'driven by hand or an agent') + ', heading ' + (window.__noop || (d.pacInfo && d.pacInfo.heading) || '-') + (h ? ', holding ' + h : '') + tgt + goal);
+      who = '\n\n== WHO IS DOING WHAT (for you, not part of the agent feed) ==\n' + who.join('\n');
+    }
+    p.av.textContent = '== PLAIN TEXT (what the agent reads) ==\n' + plain + '\n\n== COARSE BLOCKS' + (blocks ? ' (rev ' + blocks.rev + ')' : '') + ' ==\n' + (blocks ? blocks.map : '(no game data yet)') + '\n\n== EVENTS (latest last) ==\n' + (ev.length ? ev.join('\n') : '(none yet)') + who;
+  }
+
+  function trackEvents(p) {
+    const d = p.data, prev = p.prev;
+    if (!d || d.demo === undefined) return;
+    p.events = p.events || []; p.seq = p.seq || 0; p.rev = p.rev || 0;
+    const push = ev => { ev.seq = ++p.seq; ev.t = Date.now(); p.events.push(ev); if (p.events.length > 300) p.events.shift(); p.rev++; };
+    const onBoard = (x, y) => x >= 0 && x < 28 && y >= 0 && y < 31;
+    if (prev && !d.demo) {
+      if (d.dots < prev.dots) push({ type: 'ate', what: d.grid.join('').split('o').length < prev.grid.join('').split('o').length ? 'power' : 'dot', dots: d.dots, score: d.score });
+      if (d.lives < prev.lives && prev.lives <= 5) push({ type: 'lifeLost', lives: d.lives, at: d.pac });
+      if (d.ghosts.some(g => g.scared) && !prev.ghosts.some(g => g.scared) && d.ghosts.some(g => g.scared && onBoard(g.tx, g.ty))) push({ type: 'ghostsBlue' });
+      if (d.pac && d.pacInfo && onBoard(d.pac[0], d.pac[1])) for (const g of d.ghosts) {
+        if (!onBoard(g.tx, g.ty)) continue;   // sprites parked off-screen (death animation, level change) are not real positions
+        const dx = g.px - d.pacInfo.px, dy = g.py - d.pacInfo.py, dist = Math.abs(dx) + Math.abs(dy);
+        // The small detail: exact pixel positions and headings of both sides at the moment, so a hit and a near miss can be told apart.
+        const detail = { ghost: g.name, frightened: g.scared, at: d.pac, pacPx: [d.pacInfo.px, d.pacInfo.py], ghostPx: [g.px, g.py], dpx: dx, dpy: dy, pacHeading: d.pacInfo.heading, ghostHeading: g.heading };
+        const wasSame = prev.pac && prev.ghosts.find(x => x.name === g.name && x.tx === d.pac[0] && x.ty === d.pac[1]);
+        if (g.tx === d.pac[0] && g.ty === d.pac[1] && !wasSame) push(Object.assign({ type: 'collision' }, detail));
+        p.near = p.near || {};
+        if (dist < 12 && !(g.tx === d.pac[0] && g.ty === d.pac[1]) && !p.near[g.name]) { p.near[g.name] = true; push(Object.assign({ type: 'nearMiss', gap: dist }, detail)); }
+        if (dist >= 20) p.near[g.name] = false;
+      }
+      if (d.dots === 0 && prev.dots >= 1 && prev.dots <= 3) push({ type: 'levelClear' });
+    }
+    if (prev && !prev.demo && d.demo) push({ type: 'gameOver', score: prev.score });
+    p.prev = { dots: d.dots, lives: d.lives, grid: d.grid, ghosts: d.ghosts, pac: d.pac, demo: d.demo, score: d.score };
+  }
+
+  window.MameCraft = {
+    // Navigating the interface without clicking: library() lists the games, open(title) starts one, addPane() adds a player, close() closes everything, panes() lists what is open.
+    // restart(i): a fresh game in that pane (one coin per run). seq(i): the latest event number, to count what happens from now on.
+    restart: i => { const p = panes[i]; if (!p) return false; steer(i, null); p.data = null; p.prev = null; p.mem = {}; p.goal = null; p.frame.src = p.frame.src; return true; },
+    seq: i => panes[i]?.seq || 0,
+    library: () => lib ? all().map(g => ({ title: g.title, system: g.sys.name, id: key(g.sys.id, g), core: g.core || g.sys.core })) : [],
+    open: titleOrId => { const q = String(titleOrId).toLowerCase(); const g = all().find(x => key(x.sys.id, x).toLowerCase() === q || x.title.toLowerCase() === q) || all().find(x => x.title.toLowerCase().includes(q)); if (!g) return false; play(g); return g.title; },
+    maxSessions: n => { if (n !== undefined) setMax(n); return maxSessions(); },
+    addPane: () => { if (panes.length && panes.length < maxSessions()) { addPane(panes[focused].g); return panes.length - 1; } return -1; },
+    close: () => close(),
+    panes: () => panes.map((p, i) => ({ pane: i, game: p.g.title, bot: !!p.bot, sound: !!p.snd, graphics: !p.el.classList.contains('nogfx'), phase: p.data && p.data.phase })),
+    keys: Object.keys(KEYS),
+    press, steer,
+    bot: (i, on = true) => { const p = panes[i]; if (p) { p.bot = on; if (!on) steer(i, null); label(p, i); p.el.querySelector('[data-a=bot]').classList.toggle('on', on); } },
+    // goal(i,{type:'dots'|'power'|'ghosts'|'tile',x,y}) tells the bot what to go for; say(i,'text') shows a caption on the pane.
+    // textScale(i,px) changes only how big the text map looks on screen (your view); the text and data agents read are unchanged.
+    textScale: (i, px) => { const p = panes[i]; if (!p) return; p.fs = Math.max(4, Math.min(30, px)); p.tv.style.fontSize = p.fs + 'px'; store.set('fs', p.fs); },
+    // graphics(i,false) hides the picture and shows only the text map (the game keeps running); graphics(i,true) brings the picture back.
+    graphics: (i, on) => { const p = panes[i]; if (!p) return; p.el.classList.toggle('nogfx', !on); if (!on) p.el.classList.add('showtext'); const b = p.el.querySelector('[data-a=gfx]'); b.classList.toggle('on', !on); b.title = on ? 'Graphics on (click for text only)' : 'Graphics off (click to show the picture)'; },
+    // sound(i,true|false) turns that pane's sound on or off (off by default).
+    sound: (i, on) => { const p = panes[i]; if (!p) return; p.snd = on; try { p.frame.contentWindow.craftMute?.(!on); } catch (e) {} const b = p.el.querySelector('[data-a=snd]'); b.textContent = on ? '🔊' : '🔇'; b.classList.toggle('on', on); },
+    goal: (i, g) => { if (panes[i]) panes[i].goal = g; },
+    // goTo(i,x,y,timeoutMs,{risk}): give a destination; the bot finds the path and the hands do the steering. It follows the destination more firmly than the
+    // default (risk 0.4 = bolder near ghosts); pass {risk:1} to be as careful as normal. Resolves when Pac-Man is there (or after timeoutMs).
+    goTo: async (i, x, y, timeoutMs = 20000, opts = {}) => {
+      const p = panes[i]; if (!p) return false;
+      p.goal = { type: 'tile', x, y, risk: opts.risk ?? 0.4 }; MameCraft.bot(i, true);
+      const t0 = Date.now();
+      while (Date.now() - t0 < timeoutMs) {
+        const d = p.data;
+        if (d && d.pac && d.pac[0] === x && d.pac[1] === y) { p.goal = null; return true; }
+        await new Promise(r => setTimeout(r, 100));
+      }
+      p.goal = null; return false;
+    },
+    // waitFor(i,'ghostNear',{tiles:5}) | 'lifeLost' | 'ghostsBlue' | 'levelClear' | 'gameOver': wakes when it happens, so agents need not poll.
+    waitFor: async (i, event, opts = {}) => {
+      const p = panes[i]; if (!p) return null;
+      const t0 = Date.now(), timeout = opts.timeoutMs || 60000, lives0 = p.data && p.data.lives;
+      while (Date.now() - t0 < timeout) {
+        const d = p.data;
+        if (d) {
+          const near = d.pac && d.ghosts.filter(g => !g.scared).map(g => Math.abs(g.tx - d.pac[0]) + Math.abs(g.ty - d.pac[1])).sort((a, b) => a - b)[0];
+          if (event === 'ghostNear' && near !== undefined && near <= (opts.tiles || 5)) return { event, distance: near, data: d };
+          if (event === 'lifeLost' && lives0 !== undefined && d.lives < lives0) return { event, data: d };
+          if (event === 'ghostsBlue' && d.ghosts.some(g => g.scared)) return { event, data: d };
+          if (event === 'levelClear' && d.dots === 0) return { event, data: d };
+          if (event === 'gameOver' && d.demo) return { event, data: d };
+        }
+        await new Promise(r => setTimeout(r, 80));
+      }
+      return { event, timedOut: true, data: p.data };
+    },
+    say: (i, t) => { const c = panes[i]?.el.querySelector('.pcap'); if (c) { c.textContent = t || ''; c.hidden = !t; } },
+    // play(i): wait for the game's menu, insert a coin (retry until a credit registers), start, then let the bot drive.
+    play: async i => {
+      const p = panes[i], sleep = ms => new Promise(r => setTimeout(r, ms));
+      if (!p) return;
+      const say = t => MameCraft.say(i, t), started = () => p.data && p.data.ready && p.data.lives >= 2 && !p.data.demo;
+      say('AI: waiting for the game menu...');
+      for (let t = 0; t < 400 && !(p.data && p.data.ready); t++) await sleep(500);
+      await sleep(1500);
+      for (let n = 0; n < 30 && !started() && !(p.data && p.data.credits > 0); n++) { say('AI: inserting coin'); press(i, 'coin', 900); await sleep(1800); }
+      for (let n = 0; n < 20 && !started(); n++) { say('AI: pressing start'); press(i, 'start', 900); await sleep(1800); }
+      MameCraft.bot(i, true);
+      say(started() ? 'AI: playing' : 'AI: could not start, press Coin then Start');
+    },
+    // pressWhenReady: coin/start only count after the game's menu is up, so wait for it.
+    pressWhenReady: async (i, name, ms = 900) => {
+      const p = panes[i], sleep = t => new Promise(r => setTimeout(r, t));
+      if (!p) return false;
+      for (let t = 0; t < 60 && !p.data; t++) await sleep(500);
+      if (!p.data) return press(i, name, ms);
+      for (let t = 0; t < 400 && !(p.data && p.data.ready); t++) { MameCraft.say(i, 'waiting for the menu...'); await sleep(500); }
+      MameCraft.say(i, '');
+      // Retry until the game confirms it took the key: a credit appears for Coin, lives start for Start.
+      for (let n = 0; n < 8; n++) {
+        const d = p.data, c0 = d && d.credits;
+        press(i, name, ms);
+        await sleep(1800);
+        const e = p.data;
+        if (!e || !d || name !== 'coin' && name !== 'start') return true;
+        if (name === 'coin' && e.credits > c0) return true;
+        if (name === 'start' && ((e.lives >= 2 && !e.demo) || e.credits < c0)) return true;
+      }
+      return false;
+    },
+    state: () => panes.map((p, i) => ({ pane: i, game: p.g.title, bot: !!p.bot, score: p.data?.score, lives: p.data?.lives, held: p.held || [], target: p.mem?.target || null, data: p.data, text: p.text })),
+    // events(i, sinceSeq): everything that happened since (dots eaten, collisions, life lost...). nextEvent(i, types, timeoutMs): wait for one.
+    // blocks(i): the coarse map, one character per tile; {rev, map} and rev only changes when an event happens, so it is cheap to check.
+    events: (i, since = 0) => (panes[i]?.events || []).filter(e => e.seq > since),
+    nextEvent: async (i, types, timeoutMs = 60000) => {
+      const p = panes[i]; if (!p) return null;
+      const want = types ? [].concat(types) : null, start = p.seq || 0, t0 = Date.now();
+      while (Date.now() - t0 < timeoutMs) {
+        const hit = (p.events || []).find(e => e.seq > start && (!want || want.includes(e.type)));
+        if (hit) return hit;
+        await new Promise(r => setTimeout(r, 50));
+      }
+      return { type: 'timeout' };
+    },
+    blocks: i => { const p = panes[i], d = p && p.data; if (!d) return null; const g = d.grid.map(r => r.split('')); d.ghosts.forEach(x => { if (g[x.ty] && g[x.ty][x.tx] !== undefined) g[x.ty][x.tx] = x.scared ? 'f' : x.name[0]; }); if (d.pac && g[d.pac[1]] && g[d.pac[1]][d.pac[0]] !== undefined) g[d.pac[1]][d.pac[0]] = '@'; return { rev: p.rev || 0, map: g.map(r => r.join('')).join('\n') }; },
+    // map(i, scale): the shared map convention for every game. (0,0) is always the UPPER-LEFT corner, x grows right, y grows down, and the map is as wide
+    // as the game needs. scale is characters per game tile: 1 (one char per tile), 3 (3x3, the default for detail) or 9 (9x9, finest). A tile is d.tile pixels
+    // (8 for the arcade boards). Sprites sit at their exact pixel position; the CENTRE character of a sprite is the one that counts (collision), the rest is body.
+    map: (i, scale = 3) => {
+      const p = panes[i], d = p && p.data; if (!d || !d.grid) return null;
+      const s = [1, 3, 9].includes(scale) ? scale : 3, tile = d.tile || 8, H = d.grid.length, W = d.grid[0].length;
+      const cell = { '#': '#', 'o': 'o', 'd': '=' };
+      const rows = Array.from({ length: H * s }, () => Array(W * s).fill(' '));
+      for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+        const ch = d.grid[ty][tx], m = Math.floor(s / 2);
+        for (let r = 0; r < s; r++) for (let c = 0; c < s; c++) {
+          let v = ' ';
+          if (cell[ch]) v = cell[ch]; else if (ch === '.' && r === m && c === m) v = '.';
+          rows[ty * s + r][tx * s + c] = v;
+        }
+      }
+      const put = (px, py, body, centre) => {
+        const cx = Math.floor(px * s / tile), cy = Math.floor(py * s / tile), half = Math.floor(s / 2);
+        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) {
+          const yy = cy + dy, xx = cx + dx;
+          if (yy >= 0 && yy < rows.length && xx >= 0 && xx < rows[0].length) rows[yy][xx] = dx === 0 && dy === 0 ? centre : body;
+        }
+      };
+      if (d.pacInfo) put(d.pacInfo.px, d.pacInfo.py, s === 1 ? '@' : 'm', '@');
+      d.ghosts.forEach(g => { if (g.px >= 0 && g.py >= 0) put(g.px, g.py, g.scared ? '~' : g.name[0].toLowerCase(), g.scared ? 'f' : g.name[0]); });
+      return { game: p.g.title, origin: 'top-left', x: 'right', y: 'down', scale, tile, width: rows[0].length, height: rows.length, map: rows.map(r => r.join('')).join('\n'),
+        legend: '# wall, . dot (centre of its tile), o power pellet, = ghost door, @ Pac-Man centre, m body, B P I C ghost centres (lowercase = body), f/~ frightened ghost' };
+    },
+    text: i => panes[i]?.text || '',
+    // ansi(i): the same map with ANSI colour codes, for terminals (text(i) stays plain for agents).
+    ansi: i => (panes[i]?.data && panes[i].data.ansi) || panes[i]?.text || '',
+  };
+
+  function close() {
+    $('frameWrap').innerHTML = '';
+    panes.length = 0;
+    $('player').hidden = true;
+    document.body.style.overflow = '';
+    screen.orientation?.unlock?.();
+    draw();
+  }
+
+  // Minimal ANSI (SGR) to HTML: 30-37 / 90-97 foreground, 40-47 / 100-107 background, 38;5;n / 48;5;n, 1 bold, 0 reset.
+  const ANSI16 = ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5', '#666666', '#ff5555', '#55ff55', '#ffff55', '#5599ff', '#ff77ff', '#55ffff', '#ffffff'];
+  const ansi256 = n => { if (n < 16) return ANSI16[n]; if (n >= 232) { const v = 8 + (n - 232) * 10; return 'rgb(' + v + ',' + v + ',' + v + ')'; } n -= 16; const q = [0, 95, 135, 175, 215, 255]; return 'rgb(' + q[Math.floor(n / 36)] + ',' + q[Math.floor(n / 6) % 6] + ',' + q[n % 6] + ')'; };
+  function ansiToHtml(s) {
+    const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let out = '', st = {}, last = 0;
+    const span = t => { if (!t) return ''; const css = (st.fg ? 'color:' + st.fg + ';' : '') + (st.bg ? 'background:' + st.bg + ';' : '') + (st.b ? 'font-weight:700;' : ''); return css ? '<span style="' + css + '">' + esc(t) + '</span>' : esc(t); };
+    s.replace(/\x1b\[([0-9;]*)m/g, (m, codes, idx) => {
+      out += span(s.slice(last, idx)); last = idx + m.length;
+      const c = codes === '' ? [0] : codes.split(';').map(Number);
+      for (let i = 0; i < c.length; i++) {
+        const v = c[i];
+        if (v === 0) st = {}; else if (v === 1) st.b = true;
+        else if (v >= 30 && v <= 37) st.fg = ANSI16[v - 30]; else if (v >= 90 && v <= 97) st.fg = ANSI16[v - 90 + 8];
+        else if (v >= 40 && v <= 47) st.bg = ANSI16[v - 40]; else if (v >= 100 && v <= 107) st.bg = ANSI16[v - 100 + 8];
+        else if ((v === 38 || v === 48) && c[i + 1] === 5) { const col = ansi256(c[i + 2]); if (v === 38) st.fg = col; else st.bg = col; i += 2; }
+      }
+      return m;
+    });
+    return out + span(s.slice(last));
+  }
+  const LAYOUTS = [['', '⇅', 'Stacked'], ['cols', '⇄', 'Side by side'], ['grid', '⊞', 'Grid']];
+  function setLayout(n) {
+    const l = LAYOUTS[n % LAYOUTS.length];
+    $('frameWrap').className = l[0];
+    $('lay').textContent = l[1]; $('lay').title = 'Layout: ' + l[2];
+    store.set('layout', n % LAYOUTS.length);
+  }
+  window.MameCraft.layout = setLayout;
+  setLayout(store.get('layout', 0));
+  $('lay').onclick = () => setLayout(store.get('layout', 0) + 1);
+  $('cap').onclick = () => { const n = maxSessions(); setMax(n >= 6 ? 2 : n + 1); };
+  setMax(maxSessions());
+  $('add').onclick = () => { if (panes.length) addPane(panes[focused].g); };
+  $('addbot').onclick = () => { if (panes.length < maxSessions() && panes.length) { addPane(panes[focused].g); MameCraft.play(panes.length - 1); } };
+  $('close').onclick = close;
+  $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen?.()).catch?.(() => {});
+  $('menu').onclick = () => $('systems').classList.toggle('open');
+  $('q').oninput = e => { query = e.target.value.trim(); draw(); };
+  window.addEventListener('message', e => {
+    if (e.data?.craft !== 'mame') return;
+    const pane = panes.find(p => p.frame.contentWindow === e.source);
+    if (e.data.type === 'data' && pane) { pane.data = e.data.data || null; pane.fps = e.data.fps; trackEvents(pane); botStep(pane); return; }
+    if (e.data.type === 'text' && pane) {
+      pane.text = e.data.text; pane.data = e.data.data || null; pane.fps = e.data.fps;
+      trackEvents(pane);
+      // Human view: render the ANSI-coloured copy (the plain text agents read is unchanged).
+      const dd = pane.data;
+      // Only redraw the on-screen text when it is visible, and at most 5 times a second (redrawing it is what costs frames).
+      const shown = pane.el.classList.contains('showtext') || pane.el.classList.contains('nogfx'), nowT = performance.now();
+      if (shown && (!pane.drawT || nowT - pane.drawT >= 200)) {
+        pane.drawT = nowT;
+        const html = dd && dd.ansi ? ansiToHtml((e.data.text.startsWith('EXACT') || e.data.text.startsWith('PIXELS') ? e.data.text.split('\n')[0] + '\n' : '') + dd.ansi) : null;
+        if (html === null) { pane.tv.textContent = e.data.text; pane.rowsHtml = null; }
+        else {
+          // Update only the lines that changed: most of the map is the same from one reading to the next.
+          const lines = html.split('\n');
+          if (!pane.rowsHtml || pane.rowsHtml.length !== lines.length || pane.tv.children.length !== lines.length) {
+            pane.tv.innerHTML = lines.map(l => '<div>' + (l || ' ') + '</div>').join('');
+            pane.rowsHtml = lines.slice();
+          } else lines.forEach((l, i) => { if (l !== pane.rowsHtml[i]) { pane.tv.children[i].innerHTML = l || ' '; pane.rowsHtml[i] = l; } });
+        }
+      }
+      // Game rate: emulated frames per second, measured from the game's own frame counter (native Pac-Man runs at 60).
+      const f = pane.data && pane.data.frame, now = performance.now();
+      if (f !== undefined && pane.fr && f >= pane.fr.f && now - pane.fr.t >= 800) { pane.emu = Math.round((f - pane.fr.f) * 1000 / (now - pane.fr.t)); pane.fr = { f, t: now }; }
+      else if (f !== undefined && (!pane.fr || f < pane.fr.f)) pane.fr = { f, t: now };
+      label(pane, panes.indexOf(pane));
+      renderAgent(pane);
+    }
+    if (e.data.type === 'error') $('now').textContent = 'Error: ' + e.data.msg;
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  load();
+})();

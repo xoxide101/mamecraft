@@ -1,0 +1,6 @@
+/roms/*
+!/roms/README.md
+/cores/*
+!/cores/cores.json
+/ejs/
+/dist/

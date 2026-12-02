@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<title>MameCraft</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/mame.css?v=52">
+</head><body>
+<header class="top">
+  <button id="menu" aria-label="Systems">☰</button>
+  <h1>MameCraft</h1>
+  <input id="q" type="search" placeholder="Search games" autocomplete="off"><button class="trialsBtn" aria-label="Open trials">Trials</button>
+</header>
+<div class="layout">
+  <nav id="systems" aria-label="Systems"></nav>
+  <main>
+    <section id="recent" hidden><h2>Continue</h2><div class="row" id="recentRow"></div></section>
+    <section id="favs" hidden><h2>Favourites</h2><div class="row" id="favRow"></div></section>
+    <h2 id="title">All games</h2>
+    <div id="grid" class="grid"></div>
+    <p id="empty" hidden>No games here yet. Put ROM files in <code>roms/&lt;system&gt;/</code> and reload.</p>
+  </main>
+</div>
+<div id="player" hidden>
+  <div class="bar">
+    <button id="close">✕ Close</button>
+    <span id="now"></span>
+    <button id="lay" aria-label="Change layout" title="Layout: stacked / side by side / grid">⇅</button>
+    <button id="add" aria-label="Add a player pane" title="Add another player pane">＋</button>
+    <button id="cap" aria-label="Maximum number of sessions" title="Most sessions allowed at once (2 to 6)">Max 4</button><button id="addbot" aria-label="Add a pane played by the bot" title="Add a pane played by the bot">＋Bot</button>
+    <button class="trialsBtn" aria-label="Open trials">Trials</button><button id="full" aria-label="Fullscreen">⛶</button>
+  </div>
+  <div id="stage"><div id="frameWrap"></div></div>
+</div>
+<script src="js/bot.pacman.js?v=52"></script>
+<script src="js/app.js?v=52"></script>
+<script src="js/trials.js?v=52"></script>
+</body></html>

@@ -1,0 +1,5 @@
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|json|lua|php)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

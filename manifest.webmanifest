@@ -1,0 +1,10 @@
+{
+ "name": "MameCraft",
+ "short_name": "MameCraft",
+ "start_url": "index.html",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#14110d",
+ "theme_color": "#14110d",
+ "icons": []
+}

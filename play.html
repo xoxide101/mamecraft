@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Play</title>
+<style>html,body,#game{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style>
+</head><body>
+<div id="game"></div>
+<script>
+// Runs one mini core in its own frame, so closing it frees all of its memory.
+const q = new URLSearchParams(location.search);
+const sys = q.get('s'), file = q.get('f'), core = q.get('c'), data = q.get('d'), engine = q.get('e') || 'ejs';
+const post = (t, x) => parent.postMessage(Object.assign({ craft: 'mame', type: t }, x), '*');
+window.EJS_player = '#game';
+window.EJS_core = core;
+window.EJS_gameUrl = 'roms/' + encodeURIComponent(sys) + '/' + encodeURIComponent(file);
+window.EJS_gameName = sys + '-' + file;
+window.EJS_pathtodata = data;
+window.EJS_startOnLoaded = true;
+window.EJS_threads = false;
+window.EJS_color = '#e0a030';
+window.EJS_onGameStart = () => post('started');
+window.EJS_ready = () => post('ready');
+window.addEventListener('error', e => post('error', { msg: String(e.message) }));
+const s = document.createElement('script');
+if (engine === 'wasm') s.src = 'js/mame-wasm.js';
+else s.src = data + 'loader.js';
+s.onerror = () => post('error', { msg: 'Could not load the core' });
+document.body.appendChild(s);
+const tv = document.createElement('script'); tv.src = 'js/decoders.pacman.js'; tv.onload = () => { const t2 = document.createElement('script'); t2.src = 'js/textview.js'; document.body.appendChild(t2); }; document.body.appendChild(tv);
+</script>
+</body></html>
