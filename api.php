@@ -79,6 +79,15 @@ foreach ($cfg['systems'] as $s) {
     unset($s['cores']); // the per-core game lists are large and only the server needs them
     $s['coreCount'] = count($cores);
     $s['coresInstalled'] = count(array_filter($installed));
+    if (($s['engine'] ?? '') === 'wasm') {
+        // Arcade machines stay in MAME; computers, consoles and other systems get their own entry (same ROM folder).
+        $arc = array_values(array_filter($games, fn($g) => ($g['kind'] ?? 'arcade') === 'arcade'));
+        $sys = array_values(array_filter($games, fn($g) => ($g['kind'] ?? 'arcade') !== 'arcade'));
+        $a = $s; $a['games'] = $arc; $a['name'] = 'Arcade (MAME 0.289)'; $a['label'] = 'Arcade'; $a['sub'] = 'MAME 0.289 arcade machines'; $a['dir'] = $s['id'];
+        $b = $s; $b['games'] = $sys; $b['id'] = $s['id'] . 'sys'; $b['name'] = 'Computers & consoles (MAME 0.289)'; $b['label'] = 'Computers & consoles'; $b['sub'] = 'MAME 0.289 systems'; $b['dir'] = $s['id'];
+        $out['systems'][] = $a; $out['systems'][] = $b;
+        continue;
+    }
     $out['systems'][] = $s;
 }
 $json = json_encode($out, JSON_UNESCAPED_SLASHES);

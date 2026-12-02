@@ -56,7 +56,11 @@ for (const s of cfg.systems) {
   games.sort((a, b) => (a.name || a.title).localeCompare(b.name || b.title, undefined, { sensitivity: 'base' }));
   const o = { ...s, games, coreCount: cores.length, coresInstalled: Object.values(installed).filter(Boolean).length };
   delete o.cores;
-  out.systems.push(o);
+  if (s.engine === 'wasm') {
+    const arc = games.filter(x => (x.kind || 'arcade') === 'arcade'), sys = games.filter(x => (x.kind || 'arcade') !== 'arcade');
+    out.systems.push({ ...o, games: arc, name: 'Arcade (MAME 0.289)', label: 'Arcade', sub: 'MAME 0.289 arcade machines', dir: s.id });
+    out.systems.push({ ...o, games: sys, id: s.id + 'sys', name: 'Computers & consoles (MAME 0.289)', label: 'Computers & consoles', sub: 'MAME 0.289 systems', dir: s.id });
+  } else out.systems.push(o);
 }
 fs.writeFileSync(path.join(root, 'library.js'), 'window.CRAFT_LIBRARY = ' + JSON.stringify(out) + ';\n');
 console.log('library.js:', out.systems.reduce((n, s) => n + s.games.length, 0), 'games');

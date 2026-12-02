@@ -35,3 +35,5 @@ Each pane has an input button: **Stick** (WASD and arrows play like a joystick, 
 
 ## Views
 S / M / L tiles, a detailed List, and a Carousel (engines, then cores, then games; arrows, wheel, swipe, Enter, Esc) with a button to hide pictures for speed.
+
+MAME is split in the library: **Arcade** (arcade machines) and **Computers & consoles** (home systems run by MAME). Both read ROMs from `roms/mame/`.

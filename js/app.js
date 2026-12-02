@@ -100,21 +100,23 @@
     const q = carQuery();
     const label = g => g.name || g.title;
     if (q) return all().filter(g => [g.title, g.name, g.maker, g.year].some(v => (v || '').toLowerCase().includes(q))).map(g => ({ kind: 'game', id: key(g.sys.id, g), g, label: label(g) }));
+    const wasm = lib.systems.filter(s => s.engine === 'wasm');
     if (car.level === 0) {
-      const n = e => lib.systems.filter(s => (s.engine === 'wasm') === (e === 'wasm')).reduce((a, s) => a + s.games.filter(g => !g.nocore).length, 0);
-      return [{ kind: 'engine', id: 'wasm', label: 'MAME 0.289', sub: 'WebAssembly engine', n: n('wasm') }, { kind: 'engine', id: 'ejs', label: 'EmulatorJS', sub: 'Console cores', n: n('ejs') }].filter(x => x.n);
+      const items = wasm.map(s => ({ kind: 'engine', id: s.id, label: s.label || s.name, sub: s.sub || 'MAME 0.289 WebAssembly', n: s.games.filter(g => !g.nocore).length }));
+      const ejs = lib.systems.filter(s => s.engine !== 'wasm').reduce((a, s) => a + s.games.length, 0);
+      items.push({ kind: 'engine', id: 'ejs', label: 'EmulatorJS', sub: 'Console cores', n: ejs });
+      return items.filter(x => x.n);
     }
     if (car.level === 1) {
-      if (car.engine === 'wasm') {
+      if (car.engine !== 'ejs') {
         const by = {};
-        lib.systems.filter(s => s.engine === 'wasm').forEach(s => s.games.forEach(g => { if (g.core) by[g.core] = (by[g.core] || 0) + 1; }));
+        (lib.systems.find(s => s.id === car.engine)?.games || []).forEach(g => { if (g.core) by[g.core] = (by[g.core] || 0) + 1; });
         return Object.keys(by).sort().map(c => ({ kind: 'core', id: c, label: c, sub: by[c] + ' games', n: by[c] }));
       }
       return lib.systems.filter(s => s.engine !== 'wasm' && s.games.length).map(s => ({ kind: 'core', id: s.id, label: s.name, sub: s.games.length + ' games', n: s.games.length }));
     }
-    return all().filter(g => car.engine === 'wasm' ? g.core === car.core : g.sys.id === car.core).map(g => ({ kind: 'game', id: key(g.sys.id, g), g, label: label(g) }));
-  }
-  function carMove(d, abs) {
+    return all().filter(g => car.engine !== 'ejs' ? (g.sys.id === car.engine && g.core === car.core) : g.sys.id === car.core).map(g => ({ kind: 'game', id: key(g.sys.id, g), g, label: label(g) }));
+  }  function carMove(d, abs) {
     const items = carItems(); if (!items.length) return;
     const l = car.level;
     car.pos[l] = Math.max(0, Math.min(items.length - 1, abs !== undefined ? abs : car.pos[l] + d));
@@ -159,8 +161,8 @@
     const stage = $('cstage'), items = carItems(), l = car.level, q = carQuery();
     const pos = Math.min(car.pos[l], Math.max(0, items.length - 1)); car.pos[l] = pos;
     const crumbs = [['Engines', 0]];
-    if (!q && l >= 1) crumbs.push([car.engine === 'wasm' ? 'MAME 0.289' : 'EmulatorJS', 1]);
-    if (!q && l >= 2) crumbs.push([car.engine === 'wasm' ? car.core : (lib.systems.find(s => s.id === car.core)?.name || car.core), 2]);
+    if (!q && l >= 1) crumbs.push([car.engine === 'ejs' ? 'EmulatorJS' : (lib.systems.find(s => s.id === car.engine)?.label || 'MAME'), 1]);
+    if (!q && l >= 2) crumbs.push([car.engine !== 'ejs' ? car.core : (lib.systems.find(s => s.id === car.core)?.name || car.core), 2]);
     if (q) crumbs.length = 0, crumbs.push(['Search: ' + query, 0]);
     const bc = $('cbread'); bc.innerHTML = '';
     crumbs.forEach(([t, lv], i) => {
@@ -282,7 +284,7 @@
   }, 3000);  function addPane(g) {
     if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
     const inp = store.get('inp:' + g.title, g.kind === 'computer' ? 'keys' : 'stick');
-    const p = new URLSearchParams({ s: g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, i: inp });
+    const p = new URLSearchParams({ s: g.sys.dir || g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, i: inp });
     const el = document.createElement('div');
     el.className = 'pane';
     el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="inp" aria-label="Input mode" title="Keyboard (type, raw keys) or Joystick (WASD and arrows play). Switching restarts the game."></button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
