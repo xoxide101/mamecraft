@@ -179,3 +179,14 @@ body[data-view=list] .grid .card:hover{transform:none}
 #cinfo p{margin:0;color:var(--dim);font-size:.9rem}
 #cinfo .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;padding:0 26px}
 #cinfo small{color:var(--dim)}
+
+/* ---- Controls panel ---- */
+.pane{position:relative}
+.ctl{position:absolute;z-index:6;left:8px;right:8px;top:44px;bottom:8px;overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--acc);border-radius:12px;padding:10px 14px;font-size:.82rem;box-shadow:0 10px 30px #000a}
+.ctl[hidden]{display:none}
+.ctl h3{margin:0 0 6px;font-size:1rem}
+.ctl h4{margin:12px 0 4px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;font-size:.72rem}
+.ctl table{border-collapse:collapse;width:100%;margin-bottom:4px}
+.ctl th{text-align:left;color:var(--dim);font-weight:600;border-bottom:1px solid var(--line);padding:3px 8px 3px 0}
+.ctl td{padding:3px 8px 3px 0;border-bottom:1px solid #ffffff10;vertical-align:top;font-family:ui-monospace,Consolas,monospace;font-size:.78rem}
+.ctl p{color:var(--dim);margin:6px 0}

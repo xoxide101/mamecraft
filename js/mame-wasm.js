@@ -75,8 +75,9 @@
   window.addEventListener('error', () => setTimeout(retry, 800));
   window.addEventListener('unhandledrejection', () => setTimeout(retry, 800));
   // Optional per-game memory script: states/<game>.lua feeds window.craftState for the exact text view.
-  try { const r = await fetch('states/' + game + '.lua'); if (r.ok) lua = await r.text(); } catch (e) {}
-  if (!lua) { try { const r = await fetch('states/_keys.lua'); if (r.ok) lua = await r.text(); } catch (e) {} }
+  const getLua = async n => { try { const r = await fetch('states/' + n + '.lua'); return r.ok ? await r.text() : ''; } catch (e) { return ''; } };
+  // One autoboot script: the game's own memory reader (if any), then the typing helper and the input-binding report, each in its own scope.
+  lua = [await getLua(game), await getLua('_keys'), await getLua('_inputs')].filter(Boolean).map(s => 'do\n' + s + '\nend').join('\n') || null;
   // Keys mode types through MAME's natural keyboard (the Lua helper reports craftNK when the machine accepts typing).
   const typed = [];
   const keyText = e => (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) ? e.key : ({ Enter: '\n', Backspace: '\b', Tab: '\t' })[e.key] || null;
@@ -142,6 +143,7 @@
     preRun: [() => { FS.mkdir('/roms'); FS.writeFile('/roms/' + file, rom); extras.forEach(([n, z]) => FS.writeFile('/roms/' + n + '.zip', z)); chds.forEach(([n, d]) => { FS.mkdir('/roms/' + n); FS.writeFile('/roms/' + n + '/' + n + '.chd', d, { canOwn: true }); }); if (lua) FS.writeFile('/state.lua', lua); if (inputMode === 'keys') FS.writeFile('/nat.txt', '1'); }],
     postRun: [() => { try { if (extraNames.length) localStorage.setItem(depKey, extraNames.join(',')); } catch (e) {} post('started'); window.dispatchEvent(new FocusEvent('focus')); cv.focus(); }],
     print: t => {
+      if (t.startsWith('CRAFTIN ')) { try { window.craftInputs = JSON.parse(t.slice(8)); post('inputs', { list: window.craftInputs }); } catch (e) {} return; }
       if (t.startsWith('CRAFTNK')) { window.craftNK = t.trim().endsWith('1'); return; }
       if (t.startsWith('CRAFT ')) { try { window.craftState = JSON.parse(t.slice(6)); } catch (e) {} return; }
       console.log(t);

@@ -40,3 +40,6 @@ Serve the folder with any PHP-capable web server (PHP 8+), unpack the cores you 
 
 ## Licence
 Project code: MIT. The MAME cores are MAME 0.289 builds (GPL-2.0+ / BSD-3-Clause, source: https://github.com/mamedev/mame tag `mame0289`).
+
+## Controls panel
+The **Controls** button on each pane shows what the MameCraft buttons and a gamepad send, and the real bindings MAME reports for the running game (every player's coin, start, joystick and fire buttons, with the keys and joystick codes). Read-only for now; defaults are in use.

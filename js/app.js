@@ -281,16 +281,51 @@
     const avg = f.reduce((a, b) => a + b, 0) / f.length;
     slowCount = avg < 20 ? slowCount + 1 : 0;
     if (slowCount >= 3) $('now').textContent = 'Running slowly (' + Math.round(avg) + ' fps) with ' + panes.length + ' sessions: close one or two';
-  }, 3000);  function addPane(g) {
+  }, 3000);  // Controls panel: what MAME itself binds each control to (read from the running game), what the MameCraft buttons send, and the gamepad map.
+  function renderControls(p) {
+    const box = p.ctl; box.innerHTML = '';
+    const h = (t, tag = 'h4') => { const x = document.createElement(tag); x.textContent = t; box.appendChild(x); };
+    const para = t => { const x = document.createElement('p'); x.textContent = t; box.appendChild(x); };
+    const table = (head, rows) => {
+      const t = document.createElement('table'), th = t.createTHead().insertRow();
+      head.forEach(x => { const c = document.createElement('th'); c.textContent = x; th.appendChild(c); });
+      const tb = t.createTBody();
+      rows.forEach(r => { const tr = tb.insertRow(); r.forEach(v => { tr.insertCell().textContent = v; }); });
+      box.appendChild(t);
+    };
+    h('Controls: ' + (p.g.name || p.g.title), 'h3');
+    h('MameCraft buttons');
+    table(['Button', 'Sends', 'Does'], [['Coin', 'key 5', 'Coin 1 (player 1)'], ['Start', 'key 1', 'Start 1 (player 1)'], ['Stick mode', 'WASD = arrow keys', 'move; Ctrl / Alt / Space / Shift = fire buttons 1-4'], ['Keys mode', 'every key as typed', 'for computers']]);
+    h('Gamepad (first connected pad)');
+    table(['Pad', 'Sends'], [['D-pad / left stick', 'arrow keys'], ['A / B / X / Y', 'Ctrl / Alt / Space / Shift'], ['Start', 'key 1 (Start 1)'], ['Back / Select', 'key 5 (Coin 1)']]);
+    const list = p.inputs;
+    h('This game\'s bindings (read from MAME)');
+    if (!list) { para('Waiting for the game to report its controls (a few seconds after it starts)...'); return; }
+    const bound = r => (r.k || r.d) && (r.k || r.d) !== 'None';
+    const ctl = list.filter(r => !r.a && bound(r));
+    const byP = {};
+    ctl.forEach(r => { (byP[r.p] ||= []).push(r); });
+    const wantedFirst = r => /coin/i.test(r.n) ? 0 : /start/i.test(r.n) ? 1 : /up|down|left|right/i.test(r.n) ? 2 : 3;
+    Object.keys(byP).sort((a, b) => a - b).forEach(k => {
+      const rows = byP[k].sort((a, b) => wantedFirst(a) - wantedFirst(b) || a.n.localeCompare(b.n)).map(r => [r.n, r.k || r.d || '', r.d && r.k !== r.d ? r.d : '']);
+      h('Player ' + (+k + 1));
+      table(['Control', 'Bound to', 'MAME default'], rows);
+    });
+    const an = list.filter(r => r.a);
+    if (an.length) { h('Analog'); table(['Control', 'Bound to'], an.map(r => [r.n, r.k || r.d || ''])); }
+    para('"Bound to" lists the keyboard keys and joystick codes MAME accepts for that control, separated by "or". Defaults are in use; there is no remapping yet.');
+    if (!list.some(r => /start/i.test(r.n))) para('This game reports no separate Start buttons: players join with their own fire button (Button 1), so the Start button above does nothing here.');
+  }
+  function addPane(g) {
     if (panes.length >= maxSessions()) { $('now').textContent = 'At the limit of ' + maxSessions() + ' sessions (raise it with the Max button, 6 at most)'; return; }
     const inp = store.get('inp:' + g.title, g.kind === 'computer' ? 'keys' : 'stick');
     const p = new URLSearchParams({ s: g.sys.dir || g.sys.id, f: g.file, c: g.core || g.sys.core, e: g.sys.engine, d: lib.data, i: inp });
     const el = document.createElement('div');
     el.className = 'pane';
-    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="inp" aria-label="Input mode" title="Keyboard (type, raw keys) or Joystick (WASD and arrows play). Switching restarts the game."></button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
+    el.innerHTML = '<div class="plabel"></div><div class="pcap" hidden></div><div class="ptools"><button data-a="coin" aria-label="Insert coin">Coin</button><button data-a="start" aria-label="Start game">Start</button><button data-a="inp" aria-label="Input mode" title="Keyboard (type, raw keys) or Joystick (WASD and arrows play). Switching restarts the game."></button><button data-a="tv-" aria-label="Smaller text" title="Smaller text (your view only)">A−</button><button data-a="tv+" aria-label="Larger text" title="Larger text (your view only)">A+</button><button data-a="gfx" aria-label="Graphics on or off" title="Graphics on/off (off = text only)">🖼</button><button data-a="snd" aria-label="Sound on or off" title="Sound on/off">🔇</button><button data-a="bot" aria-label="Bot plays this pane">Bot</button><button data-a="redo" aria-label="Restart this pane" title="Restart this pane">↻</button><button data-a="ctl" aria-label="Show the controls and key bindings" title="Controls: the keys and joystick buttons this game uses">Controls</button><button data-a="txt" aria-label="Show or hide the text map">Text</button><button data-a="agent" aria-label="Show what the agent reads" title="Show exactly what the agent reads (debug)">Agent</button></div><div class="ctl" hidden></div><iframe allow="gamepad; autoplay; fullscreen"></iframe><pre class="tv"></pre><pre class="av"></pre>';
     el.querySelector('.plabel').textContent = 'Player ' + (panes.length + 1) + ' · ' + g.title;
     el.querySelector('iframe').src = 'play.html?' + p;
-    const pane = { g, el, frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
+    const pane = { g, el, ctl: el.querySelector('.ctl'), frame: el.querySelector('iframe'), tv: el.querySelector('.tv'), av: el.querySelector('.av'), text: '', inp, params: p };
     const inpBtn = el.querySelector('[data-a=inp]');
     const showInp = () => { inpBtn.textContent = pane.inp === 'keys' ? '⌨ Keys' : '🕹 Stick'; inpBtn.classList.toggle('on', pane.inp === 'keys'); };
     showInp();
@@ -311,6 +346,7 @@
         else { pane.data = null; pane.frame.src = 'play.html?' + pane.params; }
       }
       else if (a === 'redo') { steer(i, null); pane.data = null; pane.frame.src = pane.frame.src; }
+      else if (a === 'ctl') { const open = !pane.ctl.hidden; pane.ctl.hidden = open; e.target.classList.toggle('on', !open); if (!open) renderControls(pane); }
       else if (a === 'txt') el.classList.toggle('showtext');
       else if (a === 'agent') { el.classList.toggle('agent'); e.target.classList.toggle('on', el.classList.contains('agent')); renderAgent(pane, true); }
     });
@@ -631,6 +667,7 @@
   window.addEventListener('message', e => {
     if (e.data?.craft !== 'mame') return;
     const pane = panes.find(p => p.frame.contentWindow === e.source);
+    if (e.data.type === 'inputs' && pane) { pane.inputs = e.data.list || []; if (!pane.ctl.hidden) renderControls(pane); return; }
     if (e.data.type === 'data' && pane) { pane.data = e.data.data || null; pane.fps = e.data.fps; trackEvents(pane); botStep(pane); return; }
     if (e.data.type === 'text' && pane) {
       pane.text = e.data.text; pane.data = e.data.data || null; pane.fps = e.data.fps;
