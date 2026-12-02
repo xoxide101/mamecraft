@@ -8,3 +8,6 @@ Put your own **MAME 0.289 romset zips** here, one zip per game, named by MAME's 
 - Skip CHD and laserdisc games; the browser cores leave them out.
 
 No ROMs are shipped or committed.
+
+## Parent, BIOS and device zips
+Merged sets keep clones inside the parent zip and put device ROMs (for example `namco51.zip`) in their own zips. Put those in `roms/mame/_devices/` (kept out of the library list). When MAME reports a missing file the player reloads itself and adds any matching zip it finds in `_devices/` or `roms/mame/`, so nothing needs to be listed by hand.
